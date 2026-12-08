@@ -143,6 +143,10 @@ test('PostgreSQL security API integration', { skip: !url && 'Set TEST_DATABASE_U
     await require('../dist/migrations/018_owner_usernames_migration').ownerUsernamesMigration(upgrade);
     await require('../dist/migrations/019_venue_address_migration').venueAddressMigration(upgrade);
     await require('../dist/migrations/020_default_venue_prices_migration').defaultVenuePricesMigration(upgrade);
+    await require('../dist/migrations/021_self_service_profiles_migration').selfServiceProfilesMigration(upgrade);
+    assert.equal((await upgrade.query("SELECT deleted_at FROM public.owner WHERE owner_id='old-owner'")).rows[0].deleted_at,null);
+    await upgrade.query("UPDATE public.owner SET status='deleted' WHERE owner_id='old-owner-2'");
+    assert.ok((await upgrade.query("SELECT deleted_at FROM public.owner WHERE owner_id='old-owner-2'")).rows[0].deleted_at,'Soft-deletion auditing also applies to admin/direct SQL status updates');
     assert.equal((await upgrade.query("SELECT is_default FROM public.venue_price_details WHERE venue_price_id='legacy-price'")).rows[0].is_default,false,'Existing prices remain nondefault after upgrade');
     assert.equal((await upgrade.query("SELECT user_name FROM public.owner WHERE owner_id='old-owner'")).rows[0].user_name,'own00020');
     await upgrade.query("UPDATE public.owner SET owner_name='Legacy Owner' WHERE owner_id='old-owner-2'");

@@ -6,7 +6,7 @@ import { ownerSessionToken } from '../middleware/ownerAuth';
 import { userSessionToken } from '../middleware/userAuth';
 import { success } from '../utils/response';
 import { handler, recordId } from './securityValidation';
-import { bankAccountInput, defaultAccountInput, managementListQuery } from './managementValidation';
+import { bankAccountInput, managementListQuery } from './managementValidation';
 
 export function bankAccountController(kind: PersonKind, admin = false) {
   const context = (req: Request, res: Response): { personId: string; actor: AccountActor } => admin
@@ -27,7 +27,7 @@ export function bankAccountController(kind: PersonKind, admin = false) {
     }),
     update: handler(async (req, res) => {
       const { personId, actor } = context(req, res), id = recordId(req.params.accountId);
-      const input = admin ? bankAccountInput(req.body) : defaultAccountInput(req.body);
+      const input = bankAccountInput(req.body);
       success(res, 'Account updated', await service.writeBankAccount(kind, personId, actor, input, id));
     }),
   };

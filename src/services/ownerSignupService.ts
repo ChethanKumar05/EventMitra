@@ -40,8 +40,9 @@ export async function issueOwnerOtp(target:OtpTarget,purpose:OtpPurpose,ip:strin
   developmentOtp();await limit(`otp-ip:${ip}`,20);await limit(`otp-target:${targetKey(target)}`,5);
   const raw=randomBytes(32).toString('hex');const where=targetWhere(target);
   return transaction(async client=>{
-    const owner=(await client.query(`SELECT password,status FROM public.owner WHERE ${where.sql} FOR UPDATE`,where.values)).rows[0];
-    const fingerprint=owner&&['pending','verified'].includes(owner.status)?digest(owner.password):null;
+    const owner=(await client.query(`SELECT password,status,deleted_at FROM public.owner WHERE ${where.sql} FOR UPDATE`,where.values)).rows[0];
+    if(purpose==='verification'&&owner&&(owner.status==='deleted'||owner.deleted_at))httpError(403,'This account has been deleted');
+    const fingerprint=owner&&!owner.deleted_at&&['pending','verified'].includes(owner.status)?digest(owner.password):null;
     await client.query(`UPDATE public.owner_phone_verification SET consumed_at=now() WHERE type=$1 AND email IS NOT DISTINCT FROM $2 AND country_code IS NOT DISTINCT FROM $3 AND phone_number IS NOT DISTINCT FROM $4 AND purpose=$5 AND consumed_at IS NULL`,[target.type,target.type==='email'?target.email:null,target.type==='phone'?target.country_code:null,target.type==='phone'?target.phone_number:null,purpose]);
     await client.query(`INSERT INTO public.owner_phone_verification(otp_id,otp,otp_token,type,email,country_code,phone_number,purpose,password_fingerprint,expires_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,now()+interval '5 minutes')`,[generateId(),digest(`${raw}:${otpCode}`),digest(raw),target.type,target.type==='email'?target.email:null,target.type==='phone'?target.country_code:null,target.type==='phone'?target.phone_number:null,purpose,fingerprint]);
@@ -58,9 +59,9 @@ export async function verifyOwnerOtp(token:string,otp:string){
     if(!timingSafeEqual(Buffer.from(digest(`${token}:${otp}`),'hex'),Buffer.from(row.otp,'hex')))return {error:row.attempts+1>=5?429 as const:401 as const};
     if(row.purpose==='verification'){
       const target:OtpTarget=row.type==='email'?{type:'email',email:row.email}:{type:'phone',country_code:row.country_code,phone_number:row.phone_number};const where=targetWhere(target);
-      const owner=(await client.query(`SELECT ${ownerPublicColumns},password FROM public.owner WHERE ${where.sql} FOR UPDATE`,where.values)).rows[0];
-      if(!owner||!['pending','verified'].includes(owner.status)||!row.password_fingerprint||digest(owner.password)!==row.password_fingerprint)return {error:401 as const};
-      const current=(await client.query(`UPDATE public.owner SET ${row.type==='email'?'is_email_verified':'is_phone_number_verified'}=true,updated_at=now() WHERE owner_id=$1 RETURNING ${ownerPublicColumns},password`,[owner.owner_id])).rows[0];
+      const owner=(await client.query(`SELECT ${ownerPublicColumns},password,deleted_at FROM public.owner WHERE ${where.sql} FOR UPDATE`,where.values)).rows[0];
+      if(!owner||owner.deleted_at||!['pending','verified'].includes(owner.status)||!row.password_fingerprint||digest(owner.password)!==row.password_fingerprint)return {error:401 as const};
+      const current=(await client.query(`UPDATE public.owner SET ${row.type==='email'?'is_email_verified':'is_phone_number_verified'}=true,updated_at=now() WHERE owner_id=$1 RETURNING ${ownerPublicColumns},password,deleted_at`,[owner.owner_id])).rows[0];
       const result=await createOwnerSession(client,current);
       await client.query('UPDATE public.owner_phone_verification SET is_verified=true,verified_at=now(),consumed_at=now() WHERE otp_id=$1',[row.otp_id]);
       return {data:{is_verified:true,type:row.type,purpose:row.purpose,owner:result.owner,access_token:result.session,token_type:'Bearer',expires_in:28800}};
@@ -81,8 +82,8 @@ export async function resetOwnerPassword(token:string,password:string,ip:string)
     const row=(await client.query(`SELECT *,expires_at>now() AS unexpired FROM public.owner_phone_verification WHERE otp_token=$1 FOR UPDATE`,[digest(token)])).rows[0];
     if(!row||!row.unexpired||row.purpose!=='password_reset'||!row.is_verified||row.consumed_at)httpError(401,'Invalid or expired password reset token');
     const target:OtpTarget=row.type==='email'?{type:'email',email:row.email}:{type:'phone',country_code:row.country_code,phone_number:row.phone_number};const where=targetWhere(target);
-    const owner=(await client.query(`SELECT owner_id,password,status FROM public.owner WHERE ${where.sql} FOR UPDATE`,where.values)).rows[0];
-    if(!owner||!['pending','verified'].includes(owner.status)||!row.password_fingerprint||digest(owner.password)!==row.password_fingerprint)httpError(401,'Invalid or expired password reset token');
+    const owner=(await client.query(`SELECT owner_id,password,status,deleted_at FROM public.owner WHERE ${where.sql} FOR UPDATE`,where.values)).rows[0];
+    if(!owner||owner.deleted_at||!['pending','verified'].includes(owner.status)||!row.password_fingerprint||digest(owner.password)!==row.password_fingerprint)httpError(401,'Invalid or expired password reset token');
     await client.query('UPDATE public.owner SET password=$1,updated_at=now() WHERE owner_id=$2',[hash,owner.owner_id]);
     await client.query('UPDATE public.owner_phone_verification SET consumed_at=now() WHERE otp_id=$1',[row.otp_id]);
     return null;

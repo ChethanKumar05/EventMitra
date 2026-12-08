@@ -1,6 +1,6 @@
 # User signup and phone OTP authentication
 
-User bank account add/list/get and default-only updates are documented in [People and account APIs](people-and-accounts-api.md). Apply migration 014 before using `/api/user/accounts`.
+User bank account add/list/get and own bank-detail/default updates are documented in [People and account APIs](people-and-accounts-api.md). Apply migration 014 before using `/api/user/accounts`.
 
 Run `npm run migrate` before using these endpoints. Migration **013** generates `USR00001` style user codes, adds phone verification and independent user sessions, and changes `user_phone_verification` to use `country_code` + `user_phone_number` with **no `user_id`**. Earlier migration files are unchanged. Historical OTP records retain their phone targets but are expired and consumed.
 
@@ -73,7 +73,7 @@ Example response (`otp_token` is different for each request):
 }
 ```
 
-Unknown and inactive/disallowed accounts receive the same challenge response; verification cannot create a session for those accounts. Sign up first and request a fresh login OTP afterward. A challenge issued before signup, or for an account later deleted/recreated with the same phone, cannot authenticate the new account. Resend accepts the phone fields only; it does not require an old token or an existing session.
+Deleted accounts (`status='deleted'` or a non-null `deleted_at`) receive **403** from login and resend, without an OTP challenge. Other unknown and inactive/disallowed accounts receive the same challenge response; verification cannot create a session for those accounts. Sign up first and request a fresh login OTP afterward. A challenge issued before signup, or for an account later deleted/recreated with the same phone, cannot authenticate the new account. Resend accepts the phone fields only; it does not require an old token or an existing session.
 
 ## Verify OTP
 
@@ -96,14 +96,14 @@ Both fields must be strings. Tokens must be 64 lowercase hexadecimal characters.
 - Five wrong OTP attempts exhaust the challenge. Wrong attempts persist; the fifth returns `429`.
 - Login and resend share a limit of 5 challenges per phone and 20 per IP in 15 minutes.
 - Signup: 20 requests per IP in 15 minutes. Verification: 100 requests per IP in 15 minutes.
-- `400`: malformed body, unknown fields or invalid formats. `401`: invalid/expired/used challenge or missing session. `403`: cross-site request. `409`: duplicate signup identity. `429`: rate/attempt limit. `503`: test OTP endpoints called in production.
+- `400`: malformed body, unknown fields or invalid formats. `401`: invalid/expired/used challenge or missing session. `403`: deleted-account login/resend or cross-site request. `409`: duplicate signup identity. `429`: rate/attempt limit. `503`: test OTP endpoints called in production.
 - Raw OTP/token/session values are not stored. OTP hashes are bound to the random challenge token; the database stores the token digest. A one-way account fingerprint prevents a phone challenge from authenticating a replacement account without storing `user_id` on OTP records.
 
 ## Postman and integration tests
 
 Import [User collection](postman/EventMitra.User.postman_collection.json) and [User local environment](postman/EventMitra.User.local.postman_environment.json). Select **EventMitra - User Local**. Fill `user_name`, `user_phone_number` and `country_code`; optional `user_email` may remain empty. All JSON fields are visible in request bodies. No accounts or default credentials are supplied.
 
-Run signup once per account. Then run Login, Resend OTP, and Logout folders in order. Login/resend scripts save tokens automatically; verification establishes the cookie. The resend folder demonstrates that the superseded token fails before verifying the latest one. For an existing account, skip signup. Do not mix these requests with the owner collection.
+Run signup once per account, then the Login folder. Login/resend scripts save tokens automatically; verification establishes the cookie. Resend is optional and verifies the latest challenge. Subsequent account, upload, venue, booking, payment and notification folders reuse the user session. Run Logout last. For an existing account, skip signup. The consolidated User collection includes all user APIs and needs no owner/admin credentials; the owner acceptance step occurs through the owner API separately. See [complete collection coverage and execution steps](postman/README.md#complete-user-collection).
 
 ```bash
 npm run typecheck
@@ -112,4 +112,6 @@ npm test
 npm run test:user:integration:local
 ```
 
-The local integration command creates a temporary isolated database using the configured PostgreSQL connection and drops it afterward; it does not migrate the application database. The connection needs CREATE DATABASE permission. Alternatively, set `USER_TEST_DATABASE_URL` to a fresh expendable database ending in `_test` and run `npm run test:user:integration`. `npm run test:integration:local` runs admin/security, owner and user suites in separate temporary databases.
+The local integration command creates a temporary isolated database using the configured PostgreSQL connection and drops it afterward; it does not migrate the application database. The connection needs CREATE DATABASE permission. Alternatively, set `USER_TEST_DATABASE_URL` to a fresh expendable database ending in `_test` and run `npm run test:user:integration`. `npm run test:integration:local` runs all eight integration suites in separate temporary databases.
+
+Basic-info profile GET/PUT/DELETE and month/date/day booking calendars are now available with migration 021. Profile mutation responses include session_revoked. See [self-service APIs and importable cURL examples](self-service-api.md).

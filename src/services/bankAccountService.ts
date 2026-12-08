@@ -52,7 +52,6 @@ async function selfTransaction<T>(callback: (client: PoolClient) => Promise<T>):
 export async function writeBankAccount(kind: PersonKind, personId: string, actor: AccountActor, input: AccountInput, accountId?: string) {
   for (const field of Object.keys(input)) {
     if (!accountFields.includes(field as typeof accountFields[number])) httpError(400, 'Unsupported account field');
-    if (accountId && actor.type !== 'admin' && field !== 'is_default') httpError(400, 'Only is_default can be updated');
   }
   const run = actor.type === 'admin' ? securityTransaction : selfTransaction;
   return run(async client => {

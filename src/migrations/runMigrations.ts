@@ -7,6 +7,7 @@ import { notificationsMigration } from './017_notifications_migration';
 import { ownerUsernamesMigration } from './018_owner_usernames_migration';
 import { venueAddressMigration } from './019_venue_address_migration';
 import { defaultVenuePricesMigration } from './020_default_venue_prices_migration';
+import { selfServiceProfilesMigration } from './021_self_service_profiles_migration';
 import { ownerAuthMigration } from './011_owner_auth_migration';
 import { adminIdentityValidationMigration } from './010_admin_identity_validation_migration';
 import { adminModulePermissionsMigration } from './009_admin_module_permissions_migration';
@@ -42,6 +43,7 @@ const migrations: Array<{ name: string; run: (client: PoolClient) => Promise<voi
   { name: '018_owner_usernames_migration', run: ownerUsernamesMigration },
   { name: '019_venue_address_migration', run: venueAddressMigration },
   { name: '020_default_venue_prices_migration', run: defaultVenuePricesMigration },
+  { name: '021_self_service_profiles_migration', run: selfServiceProfilesMigration },
 ];
 
 export async function runMigrations() {

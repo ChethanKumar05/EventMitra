@@ -8,12 +8,13 @@ const suites={
   people:{file:'tests/people-accounts.integration.test.cjs',env:'PEOPLE_TEST_DATABASE_URL'},
   venue:{file:'tests/venue-management.integration.test.cjs',env:'VENUE_TEST_DATABASE_URL'},
   booking:{file:'tests/booking.integration.test.cjs',env:'BOOKING_TEST_DATABASE_URL'},
-  upload:{file:'tests/uploads.integration.test.cjs',env:'UPLOAD_TEST_DATABASE_URL'}
+  upload:{file:'tests/uploads.integration.test.cjs',env:'UPLOAD_TEST_DATABASE_URL'},
+  self:{file:'tests/self-service.integration.test.cjs',env:'SELF_TEST_DATABASE_URL'}
 };
 (async()=>{
   const selected=process.argv.slice(2);
   const names=selected.length?selected:Object.keys(suites);
-  for(const name of names)if(!suites[name])throw new Error('Unknown integration suite. Use security, owner, user, people, venue, booking or upload.');
+  for(const name of names)if(!suites[name])throw new Error('Unknown integration suite. Use security, owner, user, people, venue, booking, upload or self.');
   const original=new URL(process.env.DATABASE_URL);
   const admin=new Pool({connectionString:original.toString(),connectionTimeoutMillis:3000,ssl:process.env.DB_SSL==='true'?{rejectUnauthorized:true}:false});
   try{

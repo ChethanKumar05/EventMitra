@@ -111,7 +111,7 @@ Admin profile updates revoke existing sessions. Phone/country changes reset phon
 | POST add | `/api/user/accounts` | `/api/owner/accounts` |
 | GET list | `/api/user/accounts` | `/api/owner/accounts` |
 | GET by ID | `/api/user/accounts/:accountId` | `/api/owner/accounts/:accountId` |
-| PUT default only | `/api/user/accounts/:accountId` | `/api/owner/accounts/:accountId` |
+| PUT own details/default | `/api/user/accounts/:accountId` | `/api/owner/accounts/:accountId` |
 
 | Operation | Admin user accounts | Admin owner accounts |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ Each person can have **up to five accounts**, including historical rows. Concurr
 
 When omitted, `is_default` is true for the first account and false afterward. Explicit false is respected. Setting true atomically clears the previous default; at most one is default. Setting false may leave no default. Failed additions/duplicate updates roll back default changes.
 
-User/owner PUT accepts **only**:
+User/owner PUT can still update just the default flag:
 
 ```json
 {
@@ -150,7 +150,7 @@ User/owner PUT accepts **only**:
 }
 ```
 
-Other self-update fields are rejected even when `is_default` is also supplied. Admin PUT accepts any nonempty subset of add fields:
+User, owner and authorized admin PUT now accept any nonempty subset of the add fields; identity/ownership fields remain read-only:
 
 ```json
 {
@@ -190,3 +190,5 @@ Reimport the updated [Admin](postman/EventMitra.postman_collection.json), [User]
 Run `npm run typecheck`, `npm run build`, `npm test`, and `npm run test:people:integration:local`. The people suite creates/drops an isolated PostgreSQL database and tests permissions, ownership, field validation, pagination/search/sort/filter, duplicate rollback, concurrent default/limit enforcement, contact changes and soft deletion. Alternatively set `PEOPLE_TEST_DATABASE_URL` to a fresh expendable database ending in `_test` and run `npm run test:people:integration`. `npm run test:integration:local` runs all four admin, owner, user and people suites in separate databases.
 
 Apply migration 018 for owner usernames. Admin owner creation requires user_name; partial owner updates can change it and revoke existing owner sessions.
+
+Migration 021 adds authenticated basic profile GET/PUT/DELETE and monthly/date/day booking calendars. Bank self-service PUT now edits all allowed own bank details. [New routes and copyable cURL examples](self-service-api.md).

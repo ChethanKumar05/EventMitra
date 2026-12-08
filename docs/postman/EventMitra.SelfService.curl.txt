@@ -1,0 +1,69 @@
+# EventMitra self-service cURL examples for Postman Import > Raw text
+# Copy one command at a time. Select the matching User/Owner environment first.
+# Set base_url and IDs/calendar variables; authenticate first. User verify-OTP captures
+# user_session_token; Owner login/verification captures owner_access_token.
+# Replace {{...}} values manually for terminal use. DELETE is an intentional soft delete.
+
+# Example 1
+curl --request PUT '{{base_url}}/api/user/accounts/{{user_account_id}}' \
+  --header 'Cookie: eventmitra_user_session={{user_session_token}}' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{"account_number":"001234567890","account_holder_name":"Chethan","ifsc_code":"SBIN0001234","branch_name":"Central","branch_address":"12 Main Road, Bengaluru","passbook_image":"uploads/passbook.jpg","is_default":true}'
+
+# Example 2
+curl --request PUT '{{base_url}}/api/owner/accounts/{{owner_account_id}}' \
+  --header 'Authorization: Bearer {{owner_access_token}}' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{"account_number":"001234567891","account_holder_name":"Chethan Owner","ifsc_code":"HDFC0001234","branch_name":"Central","branch_address":"15 Main Road, Bengaluru","passbook_image":"uploads/owner-passbook.jpg","is_default":true}'
+
+# Example 3
+curl --request GET '{{base_url}}/api/user/profile' \
+  --header 'Cookie: eventmitra_user_session={{user_session_token}}'
+
+# Example 4
+curl --request PUT '{{base_url}}/api/user/profile' \
+  --header 'Cookie: eventmitra_user_session={{user_session_token}}' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{"user_name":"Chethan","email":"chethan.user@example.com","gender":"m","profile_image":"uploads/user/profile.jpg","whatsapp_number":"9876543210","alternative_number":null}'
+
+# Example 5
+curl --request GET '{{base_url}}/api/owner/profile' \
+  --header 'Authorization: Bearer {{owner_access_token}}'
+
+# Example 6
+curl --request PUT '{{base_url}}/api/owner/profile' \
+  --header 'Authorization: Bearer {{owner_access_token}}' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{"owner_name":"Chethan","gender":"m","profile_image":"uploads/owner/profile.jpg","alternative_email":null,"whatsapp_number":"9876543210","alternative_number":null,"pin_code":"560001","state":"Karnataka","city":"Bengaluru","area":"Indiranagar","lat":12.9716,"long":77.5946,"address":"12 Main Road"}'
+
+# Example 7
+curl --request GET '{{base_url}}/api/user/bookings/calendar?month={{calendar_month}}&page=1&limit=100' \
+  --header 'Cookie: eventmitra_user_session={{user_session_token}}'
+
+# Example 8
+curl --request GET '{{base_url}}/api/user/bookings/calendar?date={{calendar_date}}&time_zone=Asia%2FKolkata' \
+  --header 'Cookie: eventmitra_user_session={{user_session_token}}'
+
+# Example 9
+curl --request GET '{{base_url}}/api/user/bookings/calendar?month={{calendar_month}}&day=monday' \
+  --header 'Cookie: eventmitra_user_session={{user_session_token}}'
+
+# Example 10
+curl --request GET '{{base_url}}/api/owner/bookings/calendar?month={{calendar_month}}&page=1&limit=100' \
+  --header 'Authorization: Bearer {{owner_access_token}}'
+
+# Example 11
+curl --request GET '{{base_url}}/api/owner/bookings/calendar?date={{calendar_date}}&time_zone=Asia%2FKolkata' \
+  --header 'Authorization: Bearer {{owner_access_token}}'
+
+# Example 12
+curl --request GET '{{base_url}}/api/owner/bookings/calendar?month={{calendar_month}}&day=20' \
+  --header 'Authorization: Bearer {{owner_access_token}}'
+
+# Example 13
+curl --request DELETE '{{base_url}}/api/user/profile' \
+  --header 'Cookie: eventmitra_user_session={{user_session_token}}'
+
+# Example 14
+curl --request DELETE '{{base_url}}/api/owner/profile' \
+  --header 'Authorization: Bearer {{owner_access_token}}'

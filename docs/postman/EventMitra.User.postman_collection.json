@@ -2,36 +2,341 @@
   "info": {
     "name": "EventMitra - User API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "User signup, phone-only OTP login, verify, resend, current user and logout. Apply migration 013. Select User Local environment and fill country_code, user_phone_number, user_name. Optional email may stay empty. Signup creates a pending user without a session. Login/resend return a challenge; verify establishes the user session cookie. Test OTP 1111; no SMS delivery is connected and OTP endpoints are disabled in production. Signup once; for existing users skip Signup. Keep the cookie jar enabled. Unknown/ineligible phones receive the same challenge response but cannot authenticate. Bank account add/list/get and default-only update are included; apply migration 014 and fill bank_* environment fields. Migration 018: owner signup requires unique user_name; owner_name may repeat. Login uses email or user_name. Verification purpose OTP creates a bearer session; password-reset proof does not. Migration 019 adds venue_address. Shared authenticated multipart upload: POST /api/uploads. Migration 020 adds is_default (false on insert), one fallback per venue/slot, and booking_date price resolution for user venue search/detail, quote and creation. Full endpoint changes: docs/default-venue-pricing.md."
+    "description": "Complete user API collection: phone OTP authentication, accounts, authenticated S3 uploads, venue discovery/date-specific or default prices, booking quote/create/list/detail, Razorpay advance payment and notifications.\n\nApply migrations through 021. Import EventMitra.User.local.postman_environment.json and select EventMitra - User Local. Keep Postman cookies enabled; user login sets an HttpOnly session cookie, not a JWT response.\n\nRun folders individually. Signup is once per account. Login and verify first; subsequent folders reuse that user session. Bank-account adds are limited to five. Select an actual local file for uploads.\n\nFor booking, fill a future booking_date; choose venue_id and booking_venue_price_id from date-aware venue detail. Quote and create show numeric guest_count and boolean package flags directly; keep the two bodies aligned. Reuse booking_idempotency_key when retrying the same request; clear it for a new intended booking.\n\nThe owner must accept using their own API before payment. In the payment folder, first fetch the owner decision. Order creation is skipped unless the returned state is Accepted/awaiting_payment. Only configured advances are collected. Zero advances need no Razorpay order.\n\nCheckout runs in the frontend. Enter its actual razorpay_payment_id and razorpay_signature before verifying; the verification request skips while those values are blank. No Razorpay secret belongs in this collection. FCM registration skips until a real user_fcm_token is provided.\n\nDevelopment OTP is 1111; OTP delivery is not connected and these auth endpoints are disabled in production. Booking notifications need server SMTP/FCM configuration and npm run booking:worker. Live uploads need server AWS configuration.\n\nSetup and complete endpoint list: docs/postman/README.md. Booking rules: docs/booking-api.md. Default prices: docs/default-venue-pricing.md.\n\nMigration 021 adds GET/PUT/DELETE /api/user/profile and GET /api/user/bookings/calendar. Bank PUT now edits all own bank fields. Soft-delete examples require run_soft_delete_profile=true. Full cURL examples and response shapes: docs/self-service-api.md.",
+    "_postman_id": "69a707f0-3c89-45d4-a93d-316171a166dc"
   },
   "auth": {
     "type": "noauth"
   },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3600",
+      "type": "string"
+    },
+    {
+      "key": "country_code",
+      "value": "+91",
+      "type": "string"
+    },
+    {
+      "key": "user_phone_number",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_name",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_gender",
+      "value": "m",
+      "type": "string"
+    },
+    {
+      "key": "user_email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_otp",
+      "value": "1111",
+      "type": "string"
+    },
+    {
+      "key": "otp_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bank_account_number",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bank_account_holder_name",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bank_ifsc_code",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bank_branch_name",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bank_branch_address",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_account_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "venue_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_venue_price_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_date",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_contact_email",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_idempotency_key",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_status",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_payment_state",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "lat",
+      "value": "12.9716",
+      "type": "string"
+    },
+    {
+      "key": "long",
+      "value": "77.5946",
+      "type": "string"
+    },
+    {
+      "key": "distance_km",
+      "value": "25",
+      "type": "string"
+    },
+    {
+      "key": "razorpay_order_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "razorpay_payment_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "razorpay_signature",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "razorpay_key_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "razorpay_amount",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "razorpay_currency",
+      "value": "INR",
+      "type": "string"
+    },
+    {
+      "key": "user_fcm_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_device_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_notification_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "uploaded_file_key",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "uploaded_file_url",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "uploaded_file_preview_url",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "calendar_month",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "calendar_date",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "calendar_day",
+      "value": "monday",
+      "type": "string"
+    },
+    {
+      "key": "calendar_time_zone",
+      "value": "Asia/Kolkata",
+      "type": "string"
+    },
+    {
+      "key": "run_soft_delete_profile",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "user_session_token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Resolve variables inside parsed JSON so quotes/backslashes in names remain valid JSON.",
+          "if (pm.request.body && pm.request.body.mode === \"raw\") {",
+          "  const resolve = value => typeof value === \"string\" ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === \"object\" ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+          "  const body = resolve(JSON.parse(pm.request.body.raw));",
+          "  if (body.contact_email === \"\") delete body.contact_email;",
+          "  pm.request.body.update(JSON.stringify(body, null, 2));",
+          "}"
+        ]
+      }
+    }
+  ],
   "item": [
     {
       "name": "01 - Health",
+      "description": "Public status endpoints; no login required.",
       "item": [
         {
-          "name": "User health",
+          "name": "Service status",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/user/health"
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": ""
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Database health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "User health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "health"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
                 ]
               }
             }
@@ -40,7 +345,8 @@
       ]
     },
     {
-      "name": "02 - Signup (run once per account)",
+      "name": "02 - Signup - new account only",
+      "description": "Run once per phone number. Fill user_name, user_gender (m/f), country_code and user_phone_number. Email and image/alternative contact fields are optional. Signup creates a pending profile without a login session.",
       "item": [
         {
           "name": "Signup user",
@@ -48,15 +354,23 @@
             "method": "POST",
             "header": [
               {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/user/auth/signup",
+            "url": {
+              "raw": "{{base_url}}/api/user/auth/signup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"country_code\": \"{{country_code}}\",\n  \"user_phone_number\": \"{{user_phone_number}}\",\n  \"user_name\": \"{{user_name}}\",\n  \"gender\": \"{{user_gender}}\",\n  \"email\": \"{{user_email}}\",\n  \"profile_image\": null,\n  \"whatsapp_number\": null,\n  \"alternative_number\": null\n}",
@@ -67,17 +381,16 @@
               }
             }
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});",
-                  "pm.test('Pending without phone verification',function(){const user=pm.response.json().data;pm.expect(user.status).to.eql('pending');pm.expect(user.is_phone_number_verified).to.eql(false);});",
-                  "if(pm.response.code===201){pm.collectionVariables.set('user_id',pm.response.json().data.user_id);}"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([201]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.user_id; if (value !== undefined && value !== null) { pm.environment.set('user_id', value); pm.collectionVariables.set('user_id', value); } } }",
+                  "if (pm.response.code === 201) { pm.test('Pending profile', () => pm.expect(pm.response.json().data.status).to.eql('pending')); }"
                 ]
               }
             }
@@ -86,7 +399,8 @@
       ]
     },
     {
-      "name": "03 - Login using phone OTP",
+      "name": "03 - Login and current user",
+      "description": "Login requests an OTP challenge. Verify the latest challenge to create the user session. Development OTP is 1111. Keep the cookie jar enabled. All subsequent authenticated requests reuse this cookie.",
       "item": [
         {
           "name": "Login - request phone OTP",
@@ -94,15 +408,23 @@
             "method": "POST",
             "header": [
               {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/user/auth/login",
+            "url": {
+              "raw": "{{base_url}}/api/user/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"country_code\": \"{{country_code}}\",\n  \"user_phone_number\": \"{{user_phone_number}}\"\n}",
@@ -113,39 +435,46 @@
               }
             }
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});",
-                  "if(pm.response.code===200){pm.collectionVariables.set('otp_token',pm.response.json().data.otp_token);}"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.otp_token; if (value !== undefined && value !== null) { pm.environment.set('otp_token', value); pm.collectionVariables.set('otp_token', value); } } }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Verify login OTP - creates session",
+          "name": "Verify login OTP - creates user session",
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/user/auth/verify-otp",
+            "url": {
+              "raw": "{{base_url}}/api/user/auth/verify-otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"otp\": \"1111\",\n  \"otp_token\": \"{{otp_token}}\"\n}",
+              "raw": "{\n  \"otp\": \"{{user_otp}}\",\n  \"otp_token\": \"{{otp_token}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -153,17 +482,25 @@
               }
             }
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});",
-                  "pm.test('Phone verified',function(){pm.expect(pm.response.json().data.is_phone_number_verified).to.eql(true);});",
-                  "if(pm.response.code===200){pm.collectionVariables.set('user_id',pm.response.json().data.user_id);}"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.user_id; if (value !== undefined && value !== null) { pm.environment.set('user_id', value); pm.collectionVariables.set('user_id', value); } } }",
+                  "if (pm.response.code === 200) { pm.test('Phone verified', () => pm.expect(pm.response.json().data.is_phone_number_verified).to.eql(true)); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) { const header = pm.response.headers.get('Set-Cookie') || ''; const match = header.match(/(?:^|;\\s*)(?:__Host-eventmitra-user|eventmitra_user_session)=([a-f0-9]{64})(?:;|$)/); if (match) { pm.environment.set('user_session_token',match[1]); } }"
                 ]
               }
             }
@@ -173,23 +510,30 @@
           "name": "Get current user",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/user/auth/me"
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.user_id; if (value !== undefined && value !== null) { pm.environment.set('user_id', value); pm.collectionVariables.set('user_id', value); } } }"
                 ]
               }
             }
@@ -198,189 +542,81 @@
       ]
     },
     {
-      "name": "04 - Resend OTP (replaces earlier challenge)",
+      "name": "Basic profile - authenticated account",
+      "description": "GET returns basic fields of the logged-in account. PUT is partial: change only desired fields. User phone/country changes and owner username/primary-contact changes reset relevant verification and revoke sessions; response data.session_revoked tells you to authenticate again. IDs, status, active/KYC/verification flags, passwords and document fields cannot be edited here.",
       "item": [
         {
-          "name": "Request challenge to be superseded",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/user/auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"country_code\": \"{{country_code}}\",\n  \"user_phone_number\": \"{{user_phone_number}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});",
-                  "if(pm.response.code===200){pm.collectionVariables.set('superseded_otp_token',pm.response.json().data.otp_token);}"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Resend OTP - save latest token",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/user/auth/resend-otp",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"country_code\": \"{{country_code}}\",\n  \"user_phone_number\": \"{{user_phone_number}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});",
-                  "if(pm.response.code===200){pm.collectionVariables.set('otp_token',pm.response.json().data.otp_token);}"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Superseded token must fail",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/user/auth/verify-otp",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"otp\": \"1111\",\n  \"otp_token\": \"{{superseded_otp_token}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 401',function(){pm.response.to.have.status(401);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(false);});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Verify latest OTP - creates session",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/user/auth/verify-otp",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"otp\": \"1111\",\n  \"otp_token\": \"{{otp_token}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});",
-                  "pm.test('Phone verified',function(){pm.expect(pm.response.json().data.is_phone_number_verified).to.eql(true);});",
-                  "if(pm.response.code===200){pm.collectionVariables.set('user_id',pm.response.json().data.user_id);}"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Current user after resend verification",
+          "name": "Get my full basic profile",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/user/auth/me"
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "profile"
+              ]
+            },
+            "description": ""
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});"
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Success response', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update my basic profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/user/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "profile"
+              ]
+            },
+            "description": "Example updates display/basic fields without changing login contacts. Add allowed email/contact or owner address fields if needed; see self-service API docs/cURL. Blank optional fields clear those values.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_name\": \"{{user_name}}\",\n  \"gender\": \"{{user_gender}}\",\n  \"profile_image\": null,\n  \"whatsapp_number\": null,\n  \"alternative_number\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Success response', () => pm.expect(pm.response.json().status).to.eql(true));",
+                  "if (pm.response.code === 200 && pm.response.json().data.session_revoked) { pm.environment.set('user_session_token',''); pm.collectionVariables.set('user_session_token',''); console.info('Session revoked: authenticate again before protected requests.'); }"
                 ]
               }
             }
@@ -389,24 +625,32 @@
       ]
     },
     {
-      "name": "05 - Bank accounts (logs in first)",
-      "description": "Apply migration 014. Fill bank_* environment values. Each run adds one account and counts toward the five-account limit. Self-service update accepts only is_default. Login uses existing profile; no signup here.",
+      "name": "04 - Resend OTP - optional",
+      "description": "Resend replaces the earlier challenge. Verify the latest otp_token. This folder does not log the user out.",
       "item": [
         {
-          "name": "Login before managing bank accounts",
+          "name": "Resend OTP - capture latest token",
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/user/auth/login",
+            "url": {
+              "raw": "{{base_url}}/api/user/auth/resend-otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "auth",
+                "resend-otp"
+              ]
+            },
+            "description": "",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"country_code\": \"{{country_code}}\",\n  \"user_phone_number\": \"{{user_phone_number}}\"\n}",
@@ -417,40 +661,46 @@
               }
             }
           },
-          "response": [],
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});",
-                  "if(pm.response.code===200){pm.collectionVariables.set('otp_token',pm.response.json().data.otp_token);}",
-                  "if(pm.response.code<300){pm.collectionVariables.set('otp_token',pm.response.json().data.otp_token);}"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.otp_token; if (value !== undefined && value !== null) { pm.environment.set('otp_token', value); pm.collectionVariables.set('otp_token', value); } } }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Verify login OTP",
+          "name": "Verify resent OTP",
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/user/auth/verify-otp",
+            "url": {
+              "raw": "{{base_url}}/api/user/auth/verify-otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"otp\": \"1111\",\n  \"otp_token\": \"{{otp_token}}\"\n}",
+              "raw": "{\n  \"otp\": \"{{user_otp}}\",\n  \"otp_token\": \"{{otp_token}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -464,28 +714,142 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.user_id; if (value !== undefined && value !== null) { pm.environment.set('user_id', value); pm.collectionVariables.set('user_id', value); } } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) { const header = pm.response.headers.get('Set-Cookie') || ''; const match = header.match(/(?:^|;\\s*)(?:__Host-eventmitra-user|eventmitra_user_session)=([a-f0-9]{64})(?:;|$)/); if (match) { pm.environment.set('user_session_token',match[1]); } }"
                 ]
               }
             }
-          ],
-          "response": []
+          ]
         },
+        {
+          "name": "Current user after verification",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Shared image and file uploads",
+      "description": "Requires an active user session. X-Actor-Type=user selects this identity if admin/owner cookies also exist in Postman.",
+      "item": [
+        {
+          "name": "Upload image or file to AWS S3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Actor-Type",
+                "value": "user"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/uploads",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "uploads"
+              ]
+            },
+            "description": "Choose an actual local file in Body > form-data. Do not manually set Content-Type; Postman supplies the boundary. One file, maximum 10 MiB. folder is optional. Server AWS configuration is required. Store key/url; preview_url expires after 600 seconds. Stable private object URLs do not grant public read access.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "folder",
+                  "type": "text",
+                  "value": "user-files"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([201]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.key; if (value !== undefined && value !== null) { pm.environment.set('uploaded_file_key', value); pm.collectionVariables.set('uploaded_file_key', value); } } }",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.url; if (value !== undefined && value !== null) { pm.environment.set('uploaded_file_url', value); pm.collectionVariables.set('uploaded_file_url', value); } } }",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.preview_url; if (value !== undefined && value !== null) { pm.environment.set('uploaded_file_preview_url', value); pm.collectionVariables.set('uploaded_file_preview_url', value); } } }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - My bank accounts",
+      "description": "Authenticated user can add up to five accounts, list/get own accounts, update own bank details and select a default. Owner/person IDs remain server-owned; another account returns 404.",
+      "item": [
         {
           "name": "Add bank account",
           "request": {
             "method": "POST",
             "header": [
               {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/user/accounts",
+            "url": {
+              "raw": "{{base_url}}/api/user/accounts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "accounts"
+              ]
+            },
+            "description": "Required bank fields must be filled. Repeated adds create additional accounts and count toward the five-account limit.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"account_number\": \"{{bank_account_number}}\",\n  \"account_holder_name\": \"{{bank_account_holder_name}}\",\n  \"ifsc_code\": \"{{bank_ifsc_code}}\",\n  \"branch_name\": \"{{bank_branch_name}}\",\n  \"branch_address\": \"{{bank_branch_address}}\",\n  \"passbook_image\": null,\n  \"is_default\": true\n}",
@@ -502,24 +866,19 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
-                  "if(pm.response.code<300){pm.collectionVariables.set('user_account_id',pm.response.json().data.user_account_id);}"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([201]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.user_account_id; if (value !== undefined && value !== null) { pm.environment.set('user_account_id', value); pm.collectionVariables.set('user_account_id', value); } } }"
                 ]
               }
             }
-          ],
-          "response": []
+          ]
         },
         {
-          "name": "List my bank accounts",
+          "name": "List my bank accounts - pagination, search and filters",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
+            "header": [],
             "url": {
               "raw": "{{base_url}}/api/user/accounts?page=1&limit=20",
               "host": [
@@ -542,83 +901,71 @@
                 {
                   "key": "search",
                   "value": "",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "disabled": true
                 },
                 {
                   "key": "search_column",
                   "value": "all",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "disabled": true
                 },
                 {
                   "key": "sort_by",
-                  "value": "user_account_id",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "value": "created_at",
+                  "disabled": true
                 },
                 {
                   "key": "sort_order",
-                  "value": "asc",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "value": "desc",
+                  "disabled": true
                 },
                 {
                   "key": "user_account_id",
                   "value": "",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "disabled": true
                 },
                 {
                   "key": "account_number",
                   "value": "",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "disabled": true
                 },
                 {
                   "key": "account_holder_name",
                   "value": "",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "disabled": true
                 },
                 {
                   "key": "ifsc_code",
                   "value": "",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "disabled": true
                 },
                 {
                   "key": "branch_name",
                   "value": "",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "disabled": true
                 },
                 {
                   "key": "branch_address",
                   "value": "",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
-                },
-                {
-                  "key": "is_default",
-                  "value": "true",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "disabled": true
                 },
                 {
                   "key": "created_at",
                   "value": "",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "disabled": true
                 },
                 {
                   "key": "updated_at",
                   "value": "",
-                  "disabled": true,
-                  "description": "Optional. Enable in Params; filters combine with AND."
+                  "disabled": true
+                },
+                {
+                  "key": "is_default",
+                  "value": "true",
+                  "disabled": true
                 }
               ]
-            }
+            },
+            "description": "Optional search/sort/field filters are disabled. Enable and fill the parameters you need. Filters combine with AND. Existing account IDs are in data.items."
           },
           "event": [
             {
@@ -626,24 +973,31 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
                 ]
               }
             }
-          ],
-          "response": []
+          ]
         },
         {
           "name": "Get my bank account by ID",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/user/accounts/{{user_account_id}}"
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/accounts/{{user_account_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "accounts",
+                "{{user_account_id}}"
+              ]
+            },
+            "description": ""
           },
           "event": [
             {
@@ -651,28 +1005,36 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
                 ]
               }
             }
-          ],
-          "response": []
+          ]
         },
         {
-          "name": "Set my default account - only is_default allowed",
+          "name": "Set my default bank account",
           "request": {
             "method": "PUT",
             "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/user/accounts/{{user_account_id}}",
+            "url": {
+              "raw": "{{base_url}}/api/user/accounts/{{user_account_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "accounts",
+                "{{user_account_id}}"
+              ]
+            },
+            "description": "This request changes only the default flag. Use Update my bank details to edit account number, IFSC, holder, branch or passbook image.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"is_default\": true\n}",
@@ -689,127 +1051,45 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
-                ]
-              }
-            }
-          ],
-          "response": []
-        },
-        {
-          "name": "Logout after bank accounts",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/user/auth/logout"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
-                ]
-              }
-            }
-          ],
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "06 - Logout",
-      "item": [
-        {
-          "name": "Logout current user",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/user/auth/logout"
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(true);});"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Current session must be rejected",
+          "name": "Update my bank details",
           "request": {
-            "method": "GET",
+            "method": "PUT",
             "header": [
               {
-                "key": "Accept",
+                "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/user/auth/me"
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 401',function(){pm.response.to.have.status(401);});",
-                  "pm.test('Response status',function(){pm.expect(pm.response.json().status).to.eql(false);});"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "Shared file uploads - run separately after login",
-      "item": [
-        {
-          "name": "Upload image or file to S3",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-Actor-Type",
-                "value": "user"
-              }
-            ],
-            "url": "{{base_url}}/api/uploads",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "file",
-                  "type": "file",
-                  "src": []
-                },
-                {
-                  "key": "folder",
-                  "type": "text",
-                  "value": "general"
-                }
+            "url": {
+              "raw": "{{base_url}}/api/user/accounts/{{user_account_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "accounts",
+                "{{user_account_id}}"
               ]
             },
-            "description": "Log in first, choose an actual file in Body > form-data, and keep the cookie jar enabled. Do not set Content-Type manually. Optional folder is a simple name. Maximum 10 MiB. AWS_REGION, AWS_S3_BUCKET and server credentials must be configured. Response url/key are stable; preview_url expires in 600 seconds. Keep the bucket private."
+            "description": "Partial update: send only fields to change. All shown bank fields are now writable by the owning user/owner. is_default=true atomically replaces the prior default; omission keeps it unchanged.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"account_number\": \"{{bank_account_number}}\",\n  \"account_holder_name\": \"{{bank_account_holder_name}}\",\n  \"ifsc_code\": \"{{bank_ifsc_code}}\",\n  \"branch_name\": \"{{bank_branch_name}}\",\n  \"branch_address\": \"{{bank_branch_address}}\",\n  \"passbook_image\": null,\n  \"is_default\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {
@@ -817,8 +1097,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('File uploaded', () => pm.response.to.have.status(201));",
-                  "if (pm.response.code === 201) { const data = pm.response.json().data; pm.environment.set('uploaded_file_key',data.key); pm.environment.set('uploaded_file_url',data.url); pm.environment.set('uploaded_file_preview_url',data.preview_url); }"
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Success response', () => pm.expect(pm.response.json().status).to.eql(true));"
                 ]
               }
             }
@@ -827,16 +1107,188 @@
       ]
     },
     {
-      "name": "Booking date prices - run separately after user login",
-      "description": "Fill booking_date and venue_id. Quotes and booking creation are in the separate Booking collection.",
+      "name": "07 - Venue discovery and date prices",
+      "description": "Choose venue_id, then booking_venue_price_id from the selected venue. Default pricing is per venue/slot. Optional filters remain disabled until you enable them.",
       "item": [
         {
-          "name": "Search venues with date-specific or default prices",
+          "name": "Venues - rating order and location filters",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/user/venues?page=1&limit=20&booking_date={{booking_date}}",
+              "raw": "{{base_url}}/api/user/venues?page=1&limit=20&sort_by=rating",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "venues"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "rating"
+                },
+                {
+                  "key": "search",
+                  "value": "Hall",
+                  "disabled": true
+                },
+                {
+                  "key": "city",
+                  "value": "Bengaluru",
+                  "disabled": true
+                },
+                {
+                  "key": "state",
+                  "value": "Karnataka",
+                  "disabled": true
+                },
+                {
+                  "key": "area",
+                  "value": "Indiranagar",
+                  "disabled": true
+                },
+                {
+                  "key": "pin_code",
+                  "value": "560038",
+                  "disabled": true
+                },
+                {
+                  "key": "min_rating",
+                  "value": "3",
+                  "disabled": true
+                },
+                {
+                  "key": "booking_date",
+                  "value": "{{booking_date}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Highest venue ratings first, with lower/unrated venues below. No coordinates are needed for rating ordering. Enable booking_date to include effective prices."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Venues - nearby by distance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/venues?page=1&limit=20&lat={{lat}}&long={{long}}&distance_km={{distance_km}}&sort_by=distance",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "venues"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "lat",
+                  "value": "{{lat}}"
+                },
+                {
+                  "key": "long",
+                  "value": "{{long}}"
+                },
+                {
+                  "key": "distance_km",
+                  "value": "{{distance_km}}"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "distance"
+                },
+                {
+                  "key": "booking_date",
+                  "value": "{{booking_date}}",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "Hall",
+                  "disabled": true
+                },
+                {
+                  "key": "city",
+                  "value": "Bengaluru",
+                  "disabled": true
+                },
+                {
+                  "key": "state",
+                  "value": "Karnataka",
+                  "disabled": true
+                },
+                {
+                  "key": "area",
+                  "value": "Indiranagar",
+                  "disabled": true
+                },
+                {
+                  "key": "pin_code",
+                  "value": "560038",
+                  "disabled": true
+                },
+                {
+                  "key": "min_rating",
+                  "value": "3",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Both lat and long are required for distance/radius. distance_km limits the radius in kilometres. Optional booking_date also returns effective prices."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Venues - prices for the booking date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/venues?page=1&limit=20&booking_date={{booking_date}}&sort_by=rating",
               "host": [
                 "{{base_url}}"
               ],
@@ -857,10 +1309,44 @@
                 {
                   "key": "booking_date",
                   "value": "{{booking_date}}"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "rating"
+                },
+                {
+                  "key": "search",
+                  "value": "Hall",
+                  "disabled": true
+                },
+                {
+                  "key": "city",
+                  "value": "Bengaluru",
+                  "disabled": true
+                },
+                {
+                  "key": "state",
+                  "value": "Karnataka",
+                  "disabled": true
+                },
+                {
+                  "key": "area",
+                  "value": "Indiranagar",
+                  "disabled": true
+                },
+                {
+                  "key": "pin_code",
+                  "value": "560038",
+                  "disabled": true
+                },
+                {
+                  "key": "min_rating",
+                  "value": "3",
+                  "disabled": true
                 }
               ]
             },
-            "description": " With booking_date, data includes effective date-specific prices or slot defaults, price_source and has_price_for_date. Choose a returned venue_price_id; defaults ignore their stored venue date range."
+            "description": "Set a real future booking_date. Each active slot returns matching date-specific prices, otherwise its default. Price rows identify is_default and price_source; has_price_for_date=false means no configured effective price. This is pricing, not a reservation guarantee."
           },
           "event": [
             {
@@ -868,14 +1354,47 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Date-aware venues', () => pm.response.to.have.status(200));"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Get selected venue prices for date",
+          "name": "Get selected venue with all active-slot price configurations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/venues/{{venue_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "venues",
+                "{{venue_id}}"
+              ]
+            },
+            "description": "Undated detail returns slots, prices, decorations, meals and amenities. Use the next request to resolve the selected booking date."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get selected venue with date-specific or default prices",
           "request": {
             "method": "GET",
             "header": [],
@@ -897,7 +1416,7 @@
                 }
               ]
             },
-            "description": " With booking_date, data includes effective date-specific prices or slot defaults, price_source and has_price_for_date. Choose a returned venue_price_id; defaults ignore their stored venue date range."
+            "description": "Set a real future booking_date. Each active slot returns matching date-specific prices, otherwise its default. Price rows identify is_default and price_source; has_price_for_date=false means no configured effective price. This is pricing, not a reservation guarantee. Set booking_venue_price_id from a returned price. Choose deliberately; this collection does not auto-select a venue/package."
           },
           "event": [
             {
@@ -905,69 +1424,1048 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Date-aware venue detail', () => pm.response.to.have.status(200));"
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
                 ]
               }
             }
           ]
         }
       ]
-    }
-  ],
-  "event": [
-    {
-      "listen": "prerequest",
-      "script": {
-        "type": "text/javascript",
-        "exec": [
-          "if(pm.request.body&&pm.request.body.mode==='raw') {",
-          "  const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
-          "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
-          "}"
-        ]
-      }
-    }
-  ],
-  "variable": [
-    {
-      "key": "otp_token",
-      "value": "",
-      "type": "string"
     },
     {
-      "key": "superseded_otp_token",
-      "value": "",
-      "type": "string"
+      "name": "08 - Quote and create booking",
+      "description": "Edit guest_count and package flags in BOTH quote and creation bodies. Amounts, user ID and owner ID are calculated on the server. contact_email is required only when the profile has no email; a blank value is omitted automatically. Creation queues notifications and waits for owner acceptance.",
+      "item": [
+        {
+          "name": "Quote booking - resolve actual price and advance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/quote",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "quote"
+              ]
+            },
+            "description": "Returns the resolved venue_price_id, requested_venue_price_id, is_default, price_source, total, configured advance and balance. A quote does not reserve inventory.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_price_id\": \"{{booking_venue_price_id}}\",\n  \"booking_date\": \"{{booking_date}}\",\n  \"guest_count\": 10,\n  \"include_decoration\": false,\n  \"include_meals\": false,\n  \"contact_email\": \"{{booking_contact_email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create booking request - idempotent retries",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{booking_idempotency_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings"
+              ]
+            },
+            "description": "The first request returns 201; retrying the same body/key returns the same booking with 200. A changed body with the same key returns 409. Set booking_idempotency_key to an empty value in the active environment before creating a new intended booking. Do not generate a new key to retry a timed-out request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_price_id\": \"{{booking_venue_price_id}}\",\n  \"booking_date\": \"{{booking_date}}\",\n  \"guest_count\": 10,\n  \"include_decoration\": false,\n  \"include_meals\": false,\n  \"contact_email\": \"{{booking_contact_email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('booking_idempotency_key')) { const key = pm.variables.replaceIn('{{$guid}}'); pm.environment.set('booking_idempotency_key', key); pm.collectionVariables.set('booking_idempotency_key', key); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([201,200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.booking_id; if (value !== undefined && value !== null) { pm.environment.set('booking_id', value); pm.collectionVariables.set('booking_id', value); } } { const value = data.booking_status; if (value !== undefined && value !== null) { pm.environment.set('booking_status', value); pm.collectionVariables.set('booking_status', value); } } { const value = data.payment_state; if (value !== undefined && value !== null) { pm.environment.set('booking_payment_state', value); pm.collectionVariables.set('booking_payment_state', value); } } }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get newly created booking and price snapshot",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/{{booking_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "{{booking_id}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.booking_id; if (value !== undefined && value !== null) { pm.environment.set('booking_id', value); pm.collectionVariables.set('booking_id', value); } } { const value = data.booking_status; if (value !== undefined && value !== null) { pm.environment.set('booking_status', value); pm.collectionVariables.set('booking_status', value); } } { const value = data.payment_state; if (value !== undefined && value !== null) { pm.environment.set('booking_payment_state', value); pm.collectionVariables.set('booking_payment_state', value); } } }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "key": "user_id",
-      "value": "",
-      "type": "string"
+      "name": "Booking calendar - month, date and day filters",
+      "description": "Calendar scope comes from login. month=YYYY-MM, date=YYYY-MM-DD, day=weekday name or numeric day-of-month (numeric requires month/date). time_zone defaults to BOOKING_TIME_ZONE/Asia/Kolkata. Overnight events appear on all overlapped dates; midnight end is exclusive. data.items is paginated while data.days counts cover all matching bookings.",
+      "item": [
+        {
+          "name": "My bookings by calendar month",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/calendar?month={{calendar_month}}&page=1&limit=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "calendar"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "{{calendar_month}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "time_zone",
+                  "value": "{{calendar_time_zone}}",
+                  "disabled": true
+                },
+                {
+                  "key": "venue_id",
+                  "value": "{{venue_id}}",
+                  "disabled": true
+                },
+                {
+                  "key": "booking_status",
+                  "value": "Accepted",
+                  "disabled": true
+                },
+                {
+                  "key": "payment_state",
+                  "value": "paid",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "BKG",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Fill calendar_month, or disable month for the current month. Optional filters combine with AND. Limit maximum 500."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Success response', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My bookings for an exact date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/calendar?date={{calendar_date}}&page=1&limit=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "calendar"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{calendar_date}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "time_zone",
+                  "value": "{{calendar_time_zone}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Success response', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My bookings by weekday or day number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/calendar?month={{calendar_month}}&day={{calendar_day}}&page=1&limit=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "calendar"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "{{calendar_month}}"
+                },
+                {
+                  "key": "day",
+                  "value": "{{calendar_day}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "calendar_day can be monday/tuesday/.../sunday, or 1-31 for a specific day in calendar_month. Invalid dates such as February 30 return 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Success response', () => pm.expect(pm.response.json().status).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "key": "user_account_id",
-      "value": "",
-      "type": "string"
+      "name": "09 - My bookings and refund status",
+      "description": "Only the current user can read these records. Detail includes prices, payment states, refund_reviews and is_confirmed. Refund decisions are performed by admins in their own collection.",
+      "item": [
+        {
+          "name": "List my bookings - pagination, search and filters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings?page=1&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "BKG",
+                  "disabled": true
+                },
+                {
+                  "key": "booking_status",
+                  "value": "Requested",
+                  "disabled": true
+                },
+                {
+                  "key": "payment_state",
+                  "value": "awaiting_acceptance",
+                  "disabled": true
+                },
+                {
+                  "key": "venue_id",
+                  "value": "{{venue_id}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Search booking code/venue name. Supported filters: booking_status, payment_state and venue_id. Results are newest first; do not add unsupported owner/user IDs or sort parameters."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get booking by ID - payment and refund review status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/{{booking_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "{{booking_id}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.booking_id; if (value !== undefined && value !== null) { pm.environment.set('booking_id', value); pm.collectionVariables.set('booking_id', value); } } { const value = data.booking_status; if (value !== undefined && value !== null) { pm.environment.set('booking_status', value); pm.collectionVariables.set('booking_status', value); } } { const value = data.payment_state; if (value !== undefined && value !== null) { pm.environment.set('booking_payment_state', value); pm.collectionVariables.set('booking_payment_state', value); } } }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "key": "owner_user_name",
-      "value": ""
+      "name": "10 - Pay advance after owner acceptance",
+      "description": "The owner must accept the booking separately. Run the first GET to refresh the state, then create/reuse the order. Checkout runs in the frontend. Actual payment callback values must be entered before verify-payment. Only captured payments confirm a booking; 202 means pending.",
+      "item": [
+        {
+          "name": "Check owner acceptance and payment state",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/{{booking_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "{{booking_id}}"
+              ]
+            },
+            "description": "Updates booking_status and booking_payment_state for the order-creation guard. Accepted/awaiting_payment is required. Rejected or expired bookings cannot start payment. not_required means zero advance."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.booking_id; if (value !== undefined && value !== null) { pm.environment.set('booking_id', value); pm.collectionVariables.set('booking_id', value); } } { const value = data.booking_status; if (value !== undefined && value !== null) { pm.environment.set('booking_status', value); pm.collectionVariables.set('booking_status', value); } } { const value = data.payment_state; if (value !== undefined && value !== null) { pm.environment.set('booking_payment_state', value); pm.collectionVariables.set('booking_payment_state', value); } } }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create or reuse Razorpay advance order",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/{{booking_id}}/payment-order",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "{{booking_id}}",
+                "payment-order"
+              ]
+            },
+            "description": "Run Check owner acceptance first. Skips until the stored state is Accepted/awaiting_payment. Response amount is integer paise. 202 means order reconciliation is pending; retry later without creating a new booking. A zero configured advance requires no order. Server Razorpay credentials must be configured."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('booking_status') !== 'Accepted' || pm.variables.get('booking_payment_state') !== 'awaiting_payment') { console.info('Skipped: run Check owner acceptance; payment requires Accepted/awaiting_payment.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200,202]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.order_id; if (value !== undefined && value !== null) { pm.environment.set('razorpay_order_id', value); pm.collectionVariables.set('razorpay_order_id', value); } } }",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.key_id; if (value !== undefined && value !== null) { pm.environment.set('razorpay_key_id', value); pm.collectionVariables.set('razorpay_key_id', value); } } }",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.amount; if (value !== undefined && value !== null) { pm.environment.set('razorpay_amount', value); pm.collectionVariables.set('razorpay_amount', value); } } }",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.currency; if (value !== undefined && value !== null) { pm.environment.set('razorpay_currency', value); pm.collectionVariables.set('razorpay_currency', value); } } }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify actual Razorpay Checkout callback",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/{{booking_id}}/verify-payment",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "{{booking_id}}",
+                "verify-payment"
+              ]
+            },
+            "description": "Enter actual callback payment ID/signature in the environment. The server verifies its stored order, signature, exact INR amount and capture through Razorpay. No client-side signing secret is required. 202 means capture is pending.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpay_order_id\": \"{{razorpay_order_id}}\",\n  \"razorpay_payment_id\": \"{{razorpay_payment_id}}\",\n  \"razorpay_signature\": \"{{razorpay_signature}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('razorpay_payment_id') || !pm.variables.get('razorpay_signature')) { console.info('Skipped: complete frontend Checkout and enter its actual payment ID/signature.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200,202]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.booking_id; if (value !== undefined && value !== null) { pm.environment.set('booking_id', value); pm.collectionVariables.set('booking_id', value); } } { const value = data.booking_status; if (value !== undefined && value !== null) { pm.environment.set('booking_status', value); pm.collectionVariables.set('booking_status', value); } } { const value = data.payment_state; if (value !== undefined && value !== null) { pm.environment.set('booking_payment_state', value); pm.collectionVariables.set('booking_payment_state', value); } } }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get final booking confirmation",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/{{booking_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "{{booking_id}}"
+              ]
+            },
+            "description": "Display is_confirmed from the response. An Accepted booking confirms only with paid/not_required. Worker/webhooks may finish capture verification after the initial callback."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.booking_id; if (value !== undefined && value !== null) { pm.environment.set('booking_id', value); pm.collectionVariables.set('booking_id', value); } } { const value = data.booking_status; if (value !== undefined && value !== null) { pm.environment.set('booking_status', value); pm.collectionVariables.set('booking_status', value); } } { const value = data.payment_state; if (value !== undefined && value !== null) { pm.environment.set('booking_payment_state', value); pm.collectionVariables.set('booking_payment_state', value); } } }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "key": "managed_owner_user_name",
-      "value": ""
+      "name": "11 - Notifications and push registration",
+      "description": "Private user inbox and FCM device registration. Configure a real Firebase client token for push; booking emails/push are sent asynchronously by npm run booking:worker when server providers are configured.",
+      "item": [
+        {
+          "name": "Register user FCM device - optional",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/user/notifications/devices",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "notifications",
+                "devices"
+              ]
+            },
+            "description": "Platform can be web, android or ios. Skips while user_fcm_token is blank. The recipient comes from the user session.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{user_fcm_token}}\",\n  \"platform\": \"web\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('user_fcm_token')) { console.info('Skipped: provide an actual Firebase registration token.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.device_id; if (value !== undefined && value !== null) { pm.environment.set('user_device_id', value); pm.collectionVariables.set('user_device_id', value); } } }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List my notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/notifications?page=1&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "unread_only",
+                  "value": "true",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Captures the first returned notification ID for the next request. Enable unread_only=true to filter unread notifications."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; { const value = data.items[0]?.notification_id; if (value !== undefined && value !== null) { pm.environment.set('user_notification_id', value); pm.collectionVariables.set('user_notification_id', value); } } }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark my notification read",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/notifications/{{user_notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "notifications",
+                "{{user_notification_id}}",
+                "read"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('user_notification_id')) { console.info('Skipped: list notifications and select an existing notification ID.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "key": "venue_address",
-      "value": ""
+      "name": "12 - Public venue reads - compatibility",
+      "description": "Public active venue list/basic detail. These compatibility routes have basic fields; use /api/user/venues for ratings, distance, full booking configuration and default pricing.",
+      "item": [
+        {
+          "name": "Public active venues",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/venues?page=1&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "venues"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "Hall",
+                  "disabled": true
+                },
+                {
+                  "key": "search_column",
+                  "value": "all",
+                  "disabled": true
+                },
+                {
+                  "key": "sort_by",
+                  "value": "venue_name",
+                  "disabled": true
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc",
+                  "disabled": true
+                },
+                {
+                  "key": "city",
+                  "value": "Bengaluru",
+                  "disabled": true
+                },
+                {
+                  "key": "state",
+                  "value": "Karnataka",
+                  "disabled": true
+                },
+                {
+                  "key": "area",
+                  "value": "Indiranagar",
+                  "disabled": true
+                },
+                {
+                  "key": "min_capacity",
+                  "value": "10",
+                  "disabled": true
+                },
+                {
+                  "key": "max_capacity",
+                  "value": "500",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public venue basic detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/venues/{{venue_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "venues",
+                "{{venue_id}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "key": "booking_date",
-      "value": ""
-    },
-    {
-      "key": "venue_id",
-      "value": ""
+      "name": "13 - Unregister device and logout",
+      "description": "Run last. Unregister this device before logging out on a shared device. Booking/account records are retained.",
+      "item": [
+        {
+          "name": "Unregister this user FCM device - optional",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/notifications/devices/{{user_device_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "notifications",
+                "devices",
+                "{{user_device_id}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('user_device_id')) { console.info('Skipped: no registered device ID.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code === 200) { pm.environment.set('user_device_id',''); pm.collectionVariables.set('user_device_id',''); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Soft delete my user profile - optional",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "profile"
+              ]
+            },
+            "description": "Disabled by default. This marks the profile deleted, records deleted_at, revokes all sessions/challenges and removes push devices. Bank/booking/payment history remains. It does not cancel bookings or initiate refunds. Authenticate again only if an admin restores the account."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_soft_delete_profile') !== 'true') { console.info('Skipped: enable run_soft_delete_profile only to intentionally delete the logged-in profile.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Success response', () => pm.expect(pm.response.json().status).to.eql(true));",
+                  "if (pm.response.code === 200 && pm.response.json().data.session_revoked) { pm.environment.set('user_session_token',''); pm.collectionVariables.set('user_session_token',''); console.info('Session revoked: authenticate again before protected requests.'); }",
+                  "if (pm.response.code === 200) { pm.environment.set('user_device_id',''); pm.collectionVariables.set('user_device_id',''); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout current user",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) pm.environment.set('user_session_token','');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm current session is rejected",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/user/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([401]); });",
+                  "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -124,7 +124,9 @@ test('Admin people management and user/owner bank accounts', {
     assert.equal((await self('/' + id, 'PUT', { is_default: true }, otherLogin.cookie)).status, 404);
     assert.equal((await self('?user_id=' + record.otherId)).status, 400);
     assert.equal((await self('/missing')).status, 404);
-    for (const patch of [{ account_number: '0000000002' }, { is_default: true, branch_address: 'Unallowed' }, {}, { is_default: 'true' }]) assert.equal((await self('/' + id, 'PUT', patch)).status, 400);
+    for (const patch of [{ account_number: 'bad-number' }, { is_default: true, branch_address: '' }, {}, { is_default: 'true' }]) assert.equal((await self('/' + id, 'PUT', patch)).status, 400);
+    const selfEdited=await self('/'+id,'PUT',{branch_address:'Self corrected address',account_holder_name:'Self holder',passbook_image:'https://example.test/'+ 'x'.repeat(200)});assert.equal(selfEdited.status,200);assert.equal(selfEdited.data.branch_address,'Self corrected address');assert.ok(selfEdited.data.passbook_image.length>150);
+    assert.equal((await self('/'+id,'PUT',{branch_name:'Other account'},otherLogin.cookie)).status,404);
     assert.equal((await manage(`${kind}s/${record.otherId}/accounts/${id}`, 'PUT', { branch_name: 'Wrong parent' })).status, 404);
     assert.equal((await manage(adminPath + '/' + id, 'PUT', { branch_address: 'Admin corrected address', account_holder_name: 'Corrected Holder' }, delegated)).status, 200);
     assert.equal((await self('/' + id)).data.branch_address, 'Admin corrected address');

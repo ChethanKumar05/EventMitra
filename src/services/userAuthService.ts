@@ -40,8 +40,13 @@ async function limit(key: string, max: number): Promise<void> {
 
 const phoneValues = (phone: UserPhone): string[] => [phone.country_code, phone.user_phone_number];
 const phoneFingerprint = (phone: UserPhone): string => digest(`${phone.country_code}:${phone.user_phone_number}`);
-const eligible = (user: UserIdentity | undefined): user is UserIdentity =>
-  !!user && user.is_active && allowedStatuses.includes(user.status);
+type UserAccount = UserIdentity & { deleted_at: Date | null };
+const eligible = (user: UserAccount | undefined): user is UserAccount =>
+  !!user && !user.deleted_at && user.is_active && allowedStatuses.includes(user.status);
+function publicUser(user: UserAccount): UserIdentity {
+  const { deleted_at: _deletedAt, ...identity } = user;
+  return identity;
+}
 
 export async function signupUser(input: UserSignupInput, ip: string): Promise<UserIdentity> {
   await limit(`signup-ip:${ip}`, 20);
@@ -68,8 +73,9 @@ export async function issueUserOtp(phone: UserPhone, ip: string) {
   await limit(`otp-phone:${phone.country_code}:${phone.user_phone_number}`, 5);
   const token = randomBytes(32).toString('hex');
   return transaction(async client => {
-    const user = (await client.query<UserIdentity>(`SELECT ${publicColumns} FROM public."user"
+    const user = (await client.query<UserAccount>(`SELECT ${publicColumns},deleted_at FROM public."user"
       WHERE country_code=$1 AND user_phone_number=$2 FOR UPDATE`, phoneValues(phone))).rows[0];
+    if (user && (user.status === 'deleted' || user.deleted_at)) httpError(403, 'This account has been deleted');
     await client.query(`UPDATE public.user_phone_verification SET consumed_at=now()
       WHERE country_code=$1 AND user_phone_number=$2 AND consumed_at IS NULL`, phoneValues(phone));
     await client.query(`INSERT INTO public.user_phone_verification
@@ -78,7 +84,7 @@ export async function issueUserOtp(phone: UserPhone, ip: string) {
     [generateId(), ...phoneValues(phone), digest(`${token}:${otpCode}`), digest(token), eligible(user) ? digest(user.user_id) : null]);
     await client.query('DELETE FROM public.user_sessions WHERE expires_at<=now()');
     await client.query("DELETE FROM public.user_otp_limits WHERE window_start<now()-interval '1 day'");
-    // Unknown/ineligible accounts receive the same response, but their proof cannot create a session.
+    // Other unknown/ineligible accounts receive the same response, but their proof cannot create a session.
     return { otp_token: token, expires_in: 300, delivery: 'development-fixed-otp' };
   });
 }
@@ -100,7 +106,7 @@ export async function verifyUserOtp(token: string, otp: string, ip: string): Pro
     const target = (await client.query<UserPhone>('SELECT country_code,user_phone_number FROM public.user_phone_verification WHERE otp_token=$1', [digest(token)])).rows[0];
     if (!target) return { error: 401 };
     // Lock the account before its challenge, matching the revocation trigger's lock order.
-    const user = (await client.query<UserIdentity>(`SELECT ${publicColumns} FROM public."user"
+    const user = (await client.query<UserAccount>(`SELECT ${publicColumns},deleted_at FROM public."user"
       WHERE country_code=$1 AND user_phone_number=$2 FOR UPDATE`, phoneValues(target))).rows[0];
     const challenge = (await client.query<Challenge>(`SELECT *,expires_at>now() AS unexpired
       FROM public.user_phone_verification WHERE otp_token=$1 FOR UPDATE`, [digest(token)])).rows[0];
@@ -119,7 +125,7 @@ export async function verifyUserOtp(token: string, otp: string, ip: string): Pro
     const session = randomBytes(32).toString('hex');
     await client.query(`INSERT INTO public.user_sessions(token_hash,user_id,phone_fingerprint,expires_at)
       VALUES($1,$2,$3,now()+interval '8 hours')`, [digest(session), user.user_id, phoneFingerprint(user)]);
-    return { session, user: { ...user, is_phone_number_verified: true } };
+    return { session, user: { ...publicUser(user), is_phone_number_verified: true } };
   });
   // Throw after COMMIT so failed OTP attempts are not rolled back.
   if ('error' in result) httpError(result.error, result.error === 429 ? 'Too many OTP attempts' : 'Invalid, expired or already used OTP');
@@ -131,8 +137,8 @@ export async function findSessionUser(session: string): Promise<UserIdentity | n
     FROM public.user_sessions WHERE token_hash=$1 AND expires_at>now()`, [digest(session)]);
   const stored = result.rows[0];
   if (!stored) return null;
-  const user = (await pool.query<UserIdentity>(`SELECT ${publicColumns} FROM public."user" WHERE user_id=$1`, [stored.user_id])).rows[0];
-  return eligible(user) && user.is_phone_number_verified && stored.phone_fingerprint === phoneFingerprint(user) ? user : null;
+  const user = (await pool.query<UserAccount>(`SELECT ${publicColumns},deleted_at FROM public."user" WHERE user_id=$1`, [stored.user_id])).rows[0];
+  return eligible(user) && user.is_phone_number_verified && stored.phone_fingerprint === phoneFingerprint(user) ? publicUser(user) : null;
 }
 
 export async function logoutUser(session: string): Promise<void> {

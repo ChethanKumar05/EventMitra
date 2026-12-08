@@ -159,11 +159,12 @@ are rejected. Password reset requests are limited to twenty/IP per fifteen minut
 Reimport [the Owner collection](postman/EventMitra.Owner.postman_collection.json) and
 [Owner environment](postman/EventMitra.Owner.local.postman_environment.json). Fill owner_name, owner_user_name,
 owner_email, owner_phone_number, country_code, owner_password and owner_new_password privately.
-Signup runs once per account. Follow email/phone verification folders, then login folders.
-The recovery folders capture reset tokens, verify, reset, log in with the new password and log
-out. After recovery, update owner_password to the new value for future login requests.
+Signup runs once per account. Follow email/phone verification folders to create a session, or choose email/username login in folder 05.
+The recovery folders capture reset tokens, verify reset proof, reset and log in with the new password. They are skipped unless run_password_reset_examples=true. Run only the chosen recovery method; logout is in the final folder. On successful reset the collection updates owner_password in the active environment for future login requests.
 
 `npm run typecheck`, `npm test`, and `npm run test:integration:local` verify types/build/static
 checks and isolated PostgreSQL suites. Tests cover required/optional fields, duplicate records,
 token/OTP hashing, expiry, persisted failed attempts, resend/replay, purpose/target binding,
 phone/email flags, password reset, session revocation, rate limits, and production fixed-OTP blocking.
+
+The Owner collection also includes accounts, uploads, all venue/configuration/default-price APIs, booking acceptance/rejection and owner notifications. See [complete import and workflow instructions](postman/README.md#complete-owner-collection).

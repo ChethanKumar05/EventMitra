@@ -154,8 +154,13 @@ test('User signup and phone OTP authentication HTTP/PostgreSQL integration', {
   for (const status of ['blocked', 'deleted', 'hold', 'rejected', 'unknown']) {
     await pool.query('UPDATE public."user" SET status=$1 WHERE user_id=$2', [status, id]);
     const disallowed = await login(phone);
-    assert.equal(disallowed.status, 200, 'Do not expose account eligibility');
-    assert.equal((await verify(disallowed.data.otp_token)).status, 401);
+    if (status === 'deleted') {
+      assert.equal(disallowed.status, 403, 'Deleted accounts cannot request a login challenge');
+      assert.equal(disallowed.data, null);
+    } else {
+      assert.equal(disallowed.status, 200, 'Do not expose other account eligibility');
+      assert.equal((await verify(disallowed.data.otp_token)).status, 401);
+    }
   }
   await pool.query("UPDATE public.\"user\" SET status='pending',is_active=false WHERE user_id=$1", [id]);
   await clearLimits();

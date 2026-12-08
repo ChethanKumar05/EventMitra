@@ -334,7 +334,7 @@ List `data` includes `items,total,page,limit,totalPages,hasNextPage,hasPreviousP
 
 ## Postman, migration and tests
 
-Reimport updated [Owner](postman/EventMitra.Owner.postman_collection.json) and [Admin](postman/EventMitra.postman_collection.json) collections and environments. New venue folders log in first, show JSON bodies, capture IDs and demonstrate configuration/detail/list APIs. Set `venue_name`; admins also set `venue_owner_id` from the dropdown. Existing owner/admin login variables remain required. Run the venue folder separately for an existing profile. Optional admin cleanup removes sample child configuration and marks the sample venue deleted.
+Reimport updated [Owner](postman/EventMitra.Owner.postman_collection.json) and [Admin](postman/EventMitra.postman_collection.json) collections and environments. Owner venue folders reuse the login from folder 05; the Admin venue folder includes login. They show JSON bodies, capture IDs and demonstrate configuration/detail/list APIs. Set `venue_name`; admins also set `venue_owner_id` from the dropdown. Existing owner/admin login variables remain required. Run the venue folder separately for an existing profile. Optional admin cleanup removes sample child configuration and marks the sample venue deleted.
 
 Migration 015 stops before changes if existing venues have more than two meals or prices link to another venue's decoration/meal. Review those records before retrying; no records are silently removed or reassigned.
 

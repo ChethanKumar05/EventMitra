@@ -5,6 +5,7 @@ import * as venues from '../controllers/venueDiscoveryController';
 import { userBookingRoutes } from './bookingRoutes';
 import { notificationRoutes } from './notificationRoutes';
 import { authenticateUser, userAuthHeaders } from '../middleware/userAuth';
+import { selfProfileController } from '../controllers/selfProfileController';
 
 const router = Router();
 router.use(userAuthHeaders);
@@ -16,6 +17,10 @@ router.post('/auth/verify-otp', auth.verifyOtp);
 router.post('/auth/resend-otp', auth.resendOtp);
 router.get('/auth/me', authenticateUser, auth.me);
 router.post('/auth/logout', auth.logout);
+const profile=selfProfileController('user');
+router.get('/profile',authenticateUser,profile.get);
+router.put('/profile',authenticateUser,profile.update);
+router.delete('/profile',authenticateUser,profile.remove);
 router.get('/venues', authenticateUser, venues.list);
 router.get('/venues/:venueId', authenticateUser, venues.get);
 const accounts = bankAccountController('user');

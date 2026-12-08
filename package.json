@@ -26,7 +26,8 @@
     "booking:worker": "tsx src/workers/bookingWorker.ts",
     "test:booking:integration": "npm run build && node --test tests/booking.integration.test.cjs",
     "test:booking:integration:local": "npm run build && node tests/run-local-integration.cjs booking",
-    "test:upload:integration:local": "npm run build && node tests/run-local-integration.cjs upload"
+    "test:upload:integration:local": "npm run build && node tests/run-local-integration.cjs upload",
+    "test:self:integration:local": "npm run build && node tests/run-local-integration.cjs self"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1169.0",

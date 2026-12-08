@@ -1,5 +1,71 @@
 # EventMitra Postman setup
 
+Migration **021** adds basic profile GET/PUT/DELETE and booking calendars for users/owners, and enables editing all own bank details through the existing PUT account routes. Reimport both updated collections/environments. Fill `calendar_month`, `calendar_date` and `calendar_day` for the new calendar folders. Soft-delete examples are disabled until `run_soft_delete_profile=true`. Profile responses report `session_revoked` when a login contact/owner username changes; reauthenticate afterward. Complete [new API documentation](../self-service-api.md) and [14 standalone Postman-ready cURL examples](EventMitra.SelfService.curl.txt).
+
+## Complete Owner collection
+
+Import [EventMitra.Owner.postman_collection.json](EventMitra.Owner.postman_collection.json) and [EventMitra.Owner.local.postman_environment.json](EventMitra.Owner.local.postman_environment.json). Select **EventMitra - Owner Local** and keep the cookie jar enabled. The consolidated collection includes **67 requests covering all 40 distinct owner/shared endpoints**. Existing local environment values are preserved; the User collection remains separate.
+
+| Folders | Included APIs |
+| --- | --- |
+| Health | Service and database health |
+| Signup and verification | Signup, email/phone send OTP and verify OTP |
+| Login/current owner | Email or unique username login, cookie and bearer examples |
+| Uploads | Shared authenticated multipart POST /api/uploads with X-Actor-Type=owner |
+| My bank accounts | Add, paginated/searchable list, get by ID and own bank-detail/default update |
+| My venues | Create, scoped paginated/searchable/filterable/sorted list, full detail and update with venue_address |
+| Configuration | Multiple time slots, singleton amenities, decorations and up to two meal records |
+| Price dropdowns | Venue-scoped slot, decoration and meal choices |
+| Prices/defaults | Linked morning/evening create/update, default flags and complete configuration read |
+| My bookings | List/get, accept, check payment/confirmation/refund state, deliberate optional rejection |
+| Notifications | FCM registration, private inbox and mark read |
+| Public venue checks | Published active venue list/basic detail |
+| Recovery/logout | Email/phone password recovery, unregister device, logout and verify rejection |
+
+1. Existing owners skip signup. Set owner_password plus owner_email or owner_user_name and send the corresponding Login request in folder 05. owner_user_name maps to the API field user_name; display owner_name is not a login identifier. Normal OTP verification is another way to obtain a session/token.
+2. New owners fill the signup identity, owner_doc_* and address settings, and edit numeric lat/long in the visible body. Signup needs an existing document image reference; the authenticated upload API does not allow anonymous pre-signup uploads. Signup creates a Pending owner. A fresh email/phone OTP afterward creates an eight-hour token/cookie and marks that contact verified. Development OTP is owner_otp=1111; OTP endpoints are disabled in production.
+3. Other folders reuse login. owner_access_token is captured automatically. Default requests use the cookie; a separate current-owner request demonstrates Authorization: Bearer. No admin/user credentials are required. Select a real local file for uploads and configure AWS privately on the server.
+4. Bank adds count toward the five-account limit. For venues, fill venue_name/venue_address. Creates capture venue and child IDs; for existing venues select IDs from full detail or dropdowns. Null child IDs create; populated IDs update through the same POST. Repeated meal creates can hit the two-row limit.
+5. Fill venue_from_date and venue_to_date for price creation, and configure the linked slots/packages first. is_default=false on insert; true replaces the current default for that venue/slot. Change the boolean to false to clear it. Owner edits to an approved venue return it to Pending, so an admin must approve before it can appear to users or accept bookings.
+6. Users create bookings through the User collection. Select booking_id from your own booking list deliberately, then read and accept the request. Acceptance reserves the venue and opens the advance payment deadline; the user pays through their own Checkout flow. Paid rejection needs admin refund review. The rejection request is skipped unless run_booking_rejection=true; fill booking_rejection_reason before enabling it.
+7. Notification IDs/device IDs are captured. FCM registration skips unless owner_fcm_token contains an actual registration token. Delivery needs the worker plus server SMTP/FCM settings. Unregister the device and log out last.
+8. Password-recovery folders are deliberately optional: set run_password_reset_examples=true and a private owner_new_password only when resetting is intended, and run one method. Reset verification does not log in. Successful reset updates owner_password in the active environment, clears the old stored access token and revokes owner sessions; the following login captures a new token. Disable the flag afterward.
+
+All request bodies show actual JSON fields. IDs and verification/access tokens are captured automatically, while booking and existing-configuration selection remains deliberate. Importing or validating this collection does not create owners, modify venues, accept/reject bookings, change passwords or send provider messages; requests run when you send them.
+
+[Owner authentication](../owner-auth.md) | [Signup/OTP](../owner-signup-otp.md) | [Venue management](../venue-management-api.md) | [Default prices](../default-venue-pricing.md) | [Bookings](../booking-api.md) | [Uploads](../uploads-api.md)
+
+## Complete User collection
+
+Import [EventMitra.User.postman_collection.json](EventMitra.User.postman_collection.json) and [EventMitra.User.local.postman_environment.json](EventMitra.User.local.postman_environment.json). Select **EventMitra - User Local** and keep the Postman cookie jar enabled. The User collection now includes **44 requests covering all 32 distinct user-accessible endpoints**, including shared health/upload and public venue compatibility routes. The separate Booking collection remains available for cross-role owner/admin workflows.
+
+| Folder | Included APIs |
+| --- | --- |
+| Health | Service, database and user health |
+| Signup, login and resend | Signup, request OTP, verify OTP, resend OTP, current user |
+| Uploads | Authenticated multipart POST /api/uploads with X-Actor-Type=user |
+| My bank accounts | Add, paginated/searchable list, get by ID, own bank-detail/default update |
+| Venue discovery | Ratings, distance/radius, address filters, date-specific/default pricing and full detail |
+| Quote and create | Server quote, idempotent booking creation and immutable detail |
+| My bookings | Paginated/searchable/filtered list, get by ID, payment/refund review state |
+| Advance payment | Check owner acceptance, create/reuse Razorpay order, verify actual Checkout callback, final confirmation |
+| Notifications | FCM registration, paginated/unread inbox, mark read |
+| Public venues | Compatibility list and basic detail |
+| Logout | Unregister FCM device, logout, verify the session is rejected |
+
+1. Fill country_code and user_phone_number. New users also fill user_name/user_gender and run Signup once; existing users skip Signup. Optional user_email may remain blank. Development OTP is user_otp=1111; authentication is cookie-based and these development OTP endpoints are disabled in production.
+2. Run **03 - Login and current user**. Other folders reuse that session; logout is last. Resend is optional and captures a new token before verification.
+3. Run the relevant upload/account/venue folders individually. Upload requires selecting a real local file and server AWS settings. Bank adds count toward the five-account limit. Enable optional search/filter query parameters in Params only when needed.
+4. For booking, set a future booking_date and venue_id, then choose booking_venue_price_id from the date-aware venue detail. If the user profile has no email, set booking_contact_email. Quote/create show real JSON fields with numeric guest_count and boolean package flags; edit both bodies consistently. Set booking_idempotency_key to an empty value in the active environment for a new intended booking; retain it when retrying the same request.
+5. The venue owner accepts through their own API. Run **Check owner acceptance and payment state** before requesting the payment order. The collection skips order creation unless the state is Accepted/awaiting_payment. Zero advances need no order. The order contains only the configured advance, in integer paise.
+6. Complete Razorpay Standard Checkout in the frontend, then enter its actual razorpay_payment_id and razorpay_signature. Verification skips while either is blank; the server still checks the stored order, amount, currency and capture. Provider secrets stay on the server. A 202 response is pending; fetch booking detail until the final state is known.
+7. FCM registration skips without a real user_fcm_token. Inbox IDs are captured automatically. Notification delivery needs the booking worker and configured SMTP/FCM providers. Unregister the device and log out last.
+
+OTP/account/booking/device/upload response IDs are captured automatically in the active environment and collection variables. The collection deliberately leaves venue/price selection to you. Existing environment values are preserved when updating the local file. Importing this collection does not create users, book venues, charge a card or upload a file; requests run only when you send them.
+
+[User authentication](../user-auth.md) | [Booking APIs](../booking-api.md) | [Default pricing](../default-venue-pricing.md) | [Accounts](../people-and-accounts-api.md) | [Uploads](../uploads-api.md)
+
+
 Reimport the Owner/Admin/User/Booking collections and environments for migrations 018/019. Owner signup needs `owner_user_name`; admin owner creation needs `managed_owner_user_name`. Owner login accepts `user_name` or email. Set `venue_address` for venue create/update examples. Owner venue list items now include `venue_meals_details`, `venue_price_details` and `venue_decoration_details`. Owner, Admin and User collections each have a shared multipart upload folder; select a local file and run it separately after login. See [upload setup](../uploads-api.md).
 
 Booking and notifications have a separate [Booking collection](EventMitra.Booking.postman_collection.json) and [Booking environment](EventMitra.Booking.local.postman_environment.json). Apply migrations 016/017, start the API and `npm run booking:worker`, and fill existing user/owner/admin credentials plus venue, valid price and future date. Run folders individually with the cookie jar enabled. Owners accept before the user pays the configured advance. Checkout runs in the frontend; paste its real payment callback ID/signature to verify. FCM samples skip without actual tokens; refund samples skip unless `run_refund_examples=true`. Provider secrets remain on the server. See [Booking routes, bodies and provider setup](../booking-api.md).
@@ -8,9 +74,9 @@ Owner/Admin venue folders now include three GET price dropdowns before price cre
 
 Venue slot/decoration/meal/price save requests use one POST endpoint per resource. Create bodies set the record ID to null (omission also works); update bodies send the existing `venue_type_slot_id`, `venue_decoration_id`, `venue_meals_id` or `venue_price_id`. The venue ID remains in the URL. The separate child PUT routes are removed. Reimport Owner/Admin collections for these bodies. Creation returns 201 and updates 200; GET venue detail returns existing row IDs. See [Frontend record selection](../venue-management-api.md#frontend-record-selection).
 
-Migration 015 adds owner/admin venue management. Reimport the Owner and Admin collections/environments. Their new venue folders log in first, capture venue/slot/package IDs, and demonstrate full-detail APIs. Set `venue_name`; admins also set `venue_owner_id` from the paginated owner dropdown. Ordinary admins need `venue_management` action grants. Owner edits to Active venues return them to Pending. See [Venue API payloads](../venue-management-api.md). Run the venue folder separately against existing credentials; admin sample cleanup is optional.
+Migration 015 adds owner/admin venue management. Reimport the Owner and Admin collections/environments. The Owner venue folders reuse its active session; the Admin venue folder includes login. They capture venue/slot/package IDs and demonstrate full-detail APIs. Set `venue_name`; admins also set `venue_owner_id` from the paginated owner dropdown. Ordinary admins need `venue_management` action grants. Owner edits to Active venues return them to Pending. See [Venue API payloads](../venue-management-api.md). Run the venue folder separately against existing credentials; admin sample cleanup is optional.
 
-Migration 014 adds admin user/owner management and bank accounts. Reimport all three collections and environments. The admin collection has new managed-profile/account folders. The user and owner collections have separate bank-account folders that log in first. Fill the new bank fields in the corresponding environment. Self-service PUT sends only `is_default`; admin PUT can edit bank details. See [People/account payloads and permissions](../people-and-accounts-api.md). Repeated adds count toward the five-account limit; profile deletion samples preserve history.
+Migration 014 adds admin user/owner management and bank accounts. Reimport all three collections and environments. The admin collection has new managed-profile/account folders. User and Owner bank-account folders reuse their active sessions. Fill the new bank fields in the corresponding environment. Self-service and authorized admin PUT can edit bank details; ownership remains enforced. See [People/account payloads and permissions](../people-and-accounts-api.md). Repeated adds count toward the five-account limit; profile deletion samples preserve history.
 
 1. Import `EventMitra.postman_collection.json` and `EventMitra.local.postman_environment.json`.
 2. Select EventMitra - Local. Set base_url if needed (default http://localhost:3600, no trailing slash).
@@ -52,4 +118,4 @@ The Owner collection now includes Signup, email/phone Send OTP + Verify OTP, and
 
 User signup and phone OTP login have a separate [User collection](EventMitra.User.postman_collection.json) and [User environment](EventMitra.User.local.postman_environment.json). Apply migration 013, select **EventMitra - User Local**, and fill `user_name`, `country_code`, `user_phone_number` (optional `user_email`). Run signup once, then Login, Resend OTP and Logout folders. Tokens are saved automatically; keep the cookie jar enabled. Both login and resend accept `country_code` + `user_phone_number`; verify accepts `otp` + `otp_token`. The test OTP is `1111`, and these OTP endpoints are disabled in production. See [User flow and copyable bodies](../user-auth.md).
 
-Reimport all four collections/environments for migration **020**. Owner/Admin price creation shows `is_default: false` and a separate folder marks an existing price as default. User/Booking venue search/detail include `booking_date`; fill that environment value. A slot-specific dated price takes precedence over its default. See [examples and complete endpoint changes](../default-venue-pricing.md).
+Reimport all four collections/environments for migration **020**. Owner/Admin price creation shows `is_default: false`; default-setting requests mark existing prices as defaults. User/Booking venue search/detail include `booking_date`; fill that environment value. A slot-specific dated price takes precedence over its default. See [examples and complete endpoint changes](../default-venue-pricing.md).

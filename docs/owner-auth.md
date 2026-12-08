@@ -43,6 +43,8 @@ Email and username matching ignore case. Usernames are 3-100 letters, digits, do
 
 **Pending and verified owners can log in.** Rejected, blocked, hold and deleted owners cannot. Invalid credential failures use a generic 401 and never expose private profile details.
 
+A non-null `deleted_at` also blocks password login, OTP session creation and existing sessions, regardless of status. Sending a verification OTP for a deleted owner returns **403** without creating a challenge. Password-reset requests retain their generic response, but cannot restore or authenticate a deleted account.
+
 The existing owner.password column must hold a hash produced by the shared
 `src/security/password.ts` hashPassword helper (`scrypt-v1`, N=131072, r=8, p=1), never plaintext.
 Other hash formats and plaintext do not authenticate. Existing passwords are not rewritten.
@@ -108,11 +110,9 @@ Import the separate collection and environment:
 - [Owner collection](postman/EventMitra.Owner.postman_collection.json)
 - [Owner environment](postman/EventMitra.Owner.local.postman_environment.json)
 
-Select **EventMitra - Owner Local**, set owner_password and the relevant owner_email or owner_user_name.
-Keep the cookie jar enabled. Run **one** folder: Login with email OR Login with username.
-Each folder logs in, fetches the current owner, logs out, and verifies logout with an expected
-401. Display names are not login identifiers. Bodies show actual JSON fields; credentials
-in the supplied environment are empty. Keep entered values private.
+Select **EventMitra - Owner Local**, fill owner_password and owner_email or owner_user_name, and send the corresponding Login request in folder 05. Keep the cookie jar enabled. Normal email/phone OTP verification also creates a session. Login/normal verification capture owner_access_token; a separate current-owner request demonstrates bearer authentication.
+
+The collection has 67 requests covering all 40 owner/shared endpoints: auth/recovery, accounts, uploads, venue configuration/default prices, booking decisions and notifications. Other folders reuse the active session. Run logout last. Password-reset examples require run_password_reset_examples=true; booking rejection requires run_booking_rejection=true and a reason. See [complete Owner setup and workflow](postman/README.md#complete-owner-collection).
 
 ## Validation and tests
 
@@ -124,7 +124,7 @@ in the supplied environment are empty. Keep entered values private.
 - `npm test` (owner integration skips unless OWNER_TEST_DATABASE_URL is set)
 - `npm run test:owner:integration:local` creates a fresh temporary database, runs the real
   PostgreSQL/HTTP owner tests, then removes it.
-- `npm run test:integration:local` runs all seven integration suites sequentially, each in
+- `npm run test:integration:local` runs all eight integration suites sequentially, each in
   its own fresh temporary database.
 - `npm run test:owner:integration` uses OWNER_TEST_DATABASE_URL, which must name a fresh empty
   disposable database ending in `_test`. It is distinct from TEST_DATABASE_URL so parallel test
@@ -137,3 +137,5 @@ sessions, logout, expiry, password/status revocation, deletion, origins and pers
 Apply migration 012 for signup, OTP and password reset support. See [required fields and complete payloads](owner-signup-otp.md). Owner verification records are target/token based and no longer contain owner_id.
 
 Successful `/api/owner/auth/verify-otp` for a normal email/phone verification challenge also creates a new eight-hour bearer/cookie session and returns `owner`, `access_token`, `token_type` and `expires_in`. Verification must match an eligible existing owner and the account state at issuance. Password-reset challenges never create sessions; reset still requires logging in afterward. Signup itself does not issue a token. See [OTP bodies](owner-signup-otp.md) and [shared file uploads](uploads-api.md).
+
+Basic-info profile GET/PUT/DELETE and month/date/day booking calendars are now available with migration 021. Profile mutation responses include session_revoked. See [self-service APIs and importable cURL examples](self-service-api.md).
