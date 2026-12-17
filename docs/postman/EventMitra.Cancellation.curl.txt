@@ -1,0 +1,48 @@
+# Owner: create a venue with cancellation measured from verified payment.
+curl --request POST '{{base_url}}/api/owner/venues' \
+  --header 'Authorization: Bearer {{owner_access_token}}' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{"venue_name":"Sample Hall","is_cancellation_availble":true,"cancellation_within_days":7,"is_cancellation_from_confirmed_date":false}'
+
+# Admin: create for the selected owner, measured from owner acceptance.
+curl --request POST '{{base_url}}/api/admin/venues' \
+  --header 'Cookie: eventmitra_session={{admin_session_token}}' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{"owner_id":"{{venue_owner_id}}","venue_name":"Sample Hall","is_cancellation_availble":true,"cancellation_within_days":7,"is_cancellation_from_confirmed_date":true}'
+
+# Owner: update the policy for future bookings.
+curl --request PUT '{{base_url}}/api/owner/venues/{{venue_id}}' \
+  --header 'Authorization: Bearer {{owner_access_token}}' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{"is_cancellation_availble":true,"cancellation_within_days":7,"is_cancellation_from_confirmed_date":true}'
+
+# Admin: update the policy for future bookings.
+curl --request PUT '{{base_url}}/api/admin/venues/{{venue_id}}' \
+  --header 'Cookie: eventmitra_session={{admin_session_token}}' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{"is_cancellation_availble":true,"cancellation_within_days":7,"is_cancellation_from_confirmed_date":false}'
+
+# User: cancel own booking. Captured payments require admin refund review.
+curl --request POST '{{base_url}}/api/user/bookings/{{booking_id}}/cancel' \
+  --header 'Cookie: eventmitra_user_session={{user_session_token}}' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{"reason":"Plans changed"}'
+
+# User calendar: month filter; no body.
+curl --request GET '{{base_url}}/api/user/bookings/calendar?month={{calendar_month}}&page=1&limit=100' \
+  --header 'Cookie: eventmitra_user_session={{user_session_token}}'
+
+# Owner calendar: month filter; no body.
+curl --request GET '{{base_url}}/api/owner/bookings/calendar?month={{calendar_month}}&page=1&limit=100' \
+  --header 'Authorization: Bearer {{owner_access_token}}'
+
+# For either calendar, replace month={{calendar_month}} with date={{calendar_date}}
+# or use month={{calendar_month}}&day=monday (day may also be 1-31).
+
+# User booking list with selected slot and confirmation details; no body.
+curl --request GET '{{base_url}}/api/user/bookings?page=1&limit=20&booking_status=Accepted' \
+  --header 'Cookie: eventmitra_user_session={{user_session_token}}'
+
+# Owner booking list with selected slot and confirmation details; no body.
+curl --request GET '{{base_url}}/api/owner/bookings?page=1&limit=20&booking_status=Requested' \
+  --header 'Authorization: Bearer {{owner_access_token}}'

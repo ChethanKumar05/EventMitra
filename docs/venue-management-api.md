@@ -211,6 +211,8 @@ Required on insert: `venue_decoration_name`. For updates, include `venue_decorat
 
 ### Meals
 
+Migration 024 adds optional `venue_meals_images` (array of image references). Use `[]` to clear; omission preserves images on updates. Images appear in venue responses, meal dropdowns and new booking snapshots. [Full payloads and approval behavior](venue-approval-and-meal-images.md).
+
 Send a nonempty object. Flags default false, money zero, arrays empty. Existing schema spelling `meal_deatails` is preserved.
 
 ```json
@@ -230,34 +232,37 @@ Send a nonempty object. Flags default false, money zero, arrays empty. Existing 
 
 ### Prices
 
-Required on insert: `venue_type_slot_id`, `venue_from_date`, `venue_to_date`, `venue_from_time`, `venue_to_time`, `venue_price`. For updates, include `venue_price_id` and only fields to change. Advance defaults zero. Decoration/meal links and windows are optional.
+Migration 023: prices use slot times. Decoration and meals are selected independently during user booking. See [complete contracts](independent-booking-options.md).
+
+Insert requires venue_type_slot_id and venue_price, plus both dates for a nondefault. Updates use venue_price_id and the fields to change. Active date ranges cannot overlap for the same venue/slot (inclusive dates). Default dates must be null/omitted.
 
 ```json
 {
   "venue_price_id": null,
-  "venue_type_slot_id": "VENUE_TYPE_SLOT_ID",
+  "venue_type_slot_id": "{{venue_type_slot_id}}",
+  "is_default": false,
   "venue_from_date": "2027-01-01",
-  "venue_to_date": "2027-12-31",
-  "venue_from_time": "08:00",
-  "venue_to_time": "16:00",
-  "venue_price": "25000.00",
-  "venue_advance_price": "2500.00",
-  "venue_decoration_id": "VENUE_DECORATION_ID",
-  "venue_decoration_from_date": null,
-  "venue_decoration_to_date": null,
-  "venue_decoration_from_time": null,
-  "venue_decoration_to_time": null,
-  "venue_meals_id": "VENUE_MEALS_ID",
-  "venue_meals_from_date": null,
-  "venue_meals_to_date": null,
-  "venue_meals_from_time": null,
-  "venue_meals_to_time": null
+  "venue_to_date": "2027-01-31",
+  "venue_price": "10000.00",
+  "venue_advance_price": "2000.00"
 }
 ```
 
-All links must belong to the same venue, enforced by service validation and composite foreign keys. Pricing has its own time window, not automatically copied from a slot. Multiple prices for a slot are allowed. Dates must be valid `YYYY-MM-DD`; from-date cannot exceed to-date. Times must differ; overnight windows are allowed. Venue advance cannot exceed venue price. Optional package windows require all four date/time fields together plus the matching package ID. Setting a package ID to null clears its window.
+Default example:
 
-Money accepts JSON numbers or decimal strings, nonnegative, with at most two decimals and ten integral digits. Partial-update business checks use existing saved values. Dates remain date strings in responses. Legacy prices are preserved with null slot IDs; assign a valid slot when updating them.
+```json
+{
+  "venue_price_id": null,
+  "venue_type_slot_id": "{{venue_type_slot_id}}",
+  "is_default": true,
+  "venue_from_date": null,
+  "venue_to_date": null,
+  "venue_price": "10000.00",
+  "venue_advance_price": "2000.00"
+}
+```
+
+Removed price fields (times, package IDs and package windows) return 400. is_active=false archives a price. Replacing a default archives the previous one atomically; old bookings keep their snapshots.
 
 ## Price dropdowns
 

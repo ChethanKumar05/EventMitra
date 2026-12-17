@@ -14,6 +14,7 @@ userBookingRoutes.post('/',users.create);
 userBookingRoutes.get('/',users.list);
 userBookingRoutes.get('/calendar',bookingCalendarController('user'));
 userBookingRoutes.get('/:bookingId',users.get);
+userBookingRoutes.post('/:bookingId/cancel',users.cancel);
 userBookingRoutes.post('/:bookingId/payment-order',users.paymentOrder);
 userBookingRoutes.post('/:bookingId/verify-payment',users.verifyPayment);
 ownerBookingRoutes.use(authenticateOwner);

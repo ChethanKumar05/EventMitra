@@ -2,7 +2,7 @@
   "info": {
     "name": "EventMitra - Owner API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Complete owner APIs: signup, email/phone OTP verification, email-or-username login, current owner and logout, password recovery, bank accounts, shared authenticated S3 uploads, scoped venues and all venue configuration, default pricing, booking decisions and private notifications.\n\nApply migrations through 021. Import EventMitra.Owner.local.postman_environment.json; select EventMitra - Owner Local and keep cookies enabled. Run folders individually. Existing accounts skip signup and can log in with email or unique owner_user_name, which is sent as user_name. Display owner_name can repeat.\n\nNormal email/phone verification and successful password login return an eight-hour opaque bearer access_token and set the owner cookie. The collection captures owner_access_token. Default requests use cookies; a separate GET /auth/me example shows bearer authentication. Password-reset OTP verification does not log in.\n\nSignup requires all documented identity/address/document fields. Shared uploads require login, so signup needs an existing doc_image reference; this collection does not expose anonymous document uploads. OTP is 1111 in development, with no real email/SMS delivery; OTP endpoints are disabled in production.\n\nVenue child POST requests create when the child record ID is null or omitted and update when it is populated. Slots/prices/decorations have multiple rows; meals allow at most two rows; amenities use a singleton PUT upsert. Responses capture IDs for linked price creation.\n\nPrices include is_default=false on creation; defaults are unique per venue/slot. Setting another default replaces the earlier one. Owner venue/configuration edits return approved venues to Pending; an admin must approve before user discovery or booking acceptance. No admin credentials are needed in this collection.\n\nOwners read only their own bookings, then accept or reject. Acceptance opens the configured advance payment window; the user pays through their own collection/Checkout. Paid rejection requires admin refund review. Rejection requests are skipped unless run_booking_rejection=true and a reason is supplied.\n\nPassword-reset folders are skipped unless run_password_reset_examples=true. Run only your chosen recovery method. Successful reset copies owner_new_password to owner_password privately, clears the old stored token, and requires login again. Logout is last.\n\nLive uploads need server AWS settings. Notification delivery needs SMTP/FCM and npm run booking:worker; push registration needs a real owner_fcm_token. Complete setup: docs/postman/README.md; owner auth: docs/owner-auth.md.\n\nMigration 021 adds GET/PUT/DELETE /api/owner/profile and GET /api/owner/bookings/calendar. Bank PUT now edits all own bank fields. Soft-delete examples require run_soft_delete_profile=true. Full cURL examples and response shapes: docs/self-service-api.md.",
+    "description": "Complete owner APIs: signup, email/phone OTP verification, email-or-username login, current owner and logout, password recovery, bank accounts, shared authenticated S3 uploads, scoped venues and all venue configuration, default pricing, booking decisions and private notifications.\n\nApply migrations through 021. Import EventMitra.Owner.local.postman_environment.json; select EventMitra - Owner Local and keep cookies enabled. Run folders individually. Existing accounts skip signup and can log in with email or unique owner_user_name, which is sent as user_name. Display owner_name can repeat.\n\nNormal email/phone verification and successful password login return an eight-hour opaque bearer access_token and set the owner cookie. The collection captures owner_access_token. Default requests use cookies; a separate GET /auth/me example shows bearer authentication. Password-reset OTP verification does not log in.\n\nSignup requires all documented identity/address/document fields. Shared uploads require login, so signup needs an existing doc_image reference; this collection does not expose anonymous document uploads. OTP is 1111 in development, with no real email/SMS delivery; OTP endpoints are disabled in production.\n\nVenue child POST requests create when the child record ID is null or omitted and update when it is populated. Slots/prices/decorations have multiple rows; meals allow at most two rows; amenities use a singleton PUT upsert. Responses capture IDs for linked price creation.\n\nPrices include is_default=false on creation; defaults are unique per venue/slot. Setting another default replaces the earlier one. Owner venue/configuration edits return approved venues to Pending; an admin must approve before user discovery or booking acceptance. No admin credentials are needed in this collection.\n\nOwners read only their own bookings, then accept or reject. Acceptance opens the configured advance payment window; the user pays through their own collection/Checkout. Paid rejection requires admin refund review. Rejection requests are skipped unless run_booking_rejection=true and a reason is supplied.\n\nPassword-reset folders are skipped unless run_password_reset_examples=true. Run only your chosen recovery method. Successful reset copies owner_new_password to owner_password privately, clears the old stored token, and requires login again. Logout is last.\n\nLive uploads need server AWS settings. Notification delivery needs SMTP/FCM and npm run booking:worker; push registration needs a real owner_fcm_token. Complete setup: docs/postman/README.md; owner auth: docs/owner-auth.md.\n\nMigration 021 adds GET/PUT/DELETE /api/owner/profile and GET /api/owner/bookings/calendar. Bank PUT now edits all own bank fields. Soft-delete examples require run_soft_delete_profile=true. Full cURL examples and response shapes: docs/self-service-api.md.\n\nMigration 022 adds cancellation_within_days and is_cancellation_from_confirmed_date venue fields, POST /api/user/bookings/:bookingId/cancel, confirmation timestamps, slot details in booking lists/calendars, and Confirmed calendar counts without Pending/Hold. See docs/booking-cancellation-api.md and docs/postman/EventMitra.Cancellation.curl.txt.\n\nMigration 023: independent booking decoration/meal selection; prices use slot times; default dates are null; active date ranges cannot overlap per venue/slot; date search checks availability before pagination. Cancellation is unrestricted while Requested; after acceptance true anchors at accepted_at and false anchors at paid_at. Full payloads: docs/independent-booking-options.md.\n\nMigration 024 adds venue_meals_images to meal create/update, venue responses, meal dropdowns and new booking snapshots. Owner-created venues stay Pending and unavailable in user/public search/detail and new booking quote/create until admin approval (Active + is_active=true). Owner edits require reapproval. See docs/venue-approval-and-meal-images.md.",
     "_postman_id": "306a193b-2d08-4a84-8648-224825283b53"
   },
   "auth": {
@@ -1271,10 +1271,10 @@
                 "venues"
               ]
             },
-            "description": "Fill venue_name and venue_address. Replace sample image/document references with your actual asset references.",
+            "description": "Fill venue_name and venue_address. Replace sample image/document references with your actual asset references. Cancellation days: 1-3650. false measures from booking creation; true measures from confirmed_at. Future bookings snapshot this policy.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_name\": \"{{venue_name}}\",\n  \"venue_hall_capacity\": 300,\n  \"venue_dining_capacity\": 100,\n  \"venue_available_rooms_count\": 5,\n  \"venue_images\": [\n    \"/uploads/hall.jpg\"\n  ],\n  \"venue_documents\": [\n    \"/uploads/venue-proof.pdf\"\n  ],\n  \"pin_code\": \"560001\",\n  \"state\": \"Karnataka\",\n  \"city\": \"Bengaluru\",\n  \"area\": \"Central\",\n  \"lat\": 12.9716,\n  \"long\": 77.5946,\n  \"venue_number\": \"+919876543210\",\n  \"venue_alternative_number\": null,\n  \"venue_website_url\": \"https://example.com/hall\",\n  \"email\": \"hall@example.com\",\n  \"venue_parking_capacity\": 30,\n  \"venue_length\": \"100.50\",\n  \"venue_width\": \"50.00\",\n  \"venue_height\": \"15.00\",\n  \"refund_policy\": [\n    \"Refund terms\"\n  ],\n  \"cancellation_policy\": [\n    \"Cancellation terms\"\n  ],\n  \"description\": \"Sample venue description\",\n  \"is_active\": true,\n  \"is_cancellation_availble\": true,\n  \"venue_year_established\": 2020,\n  \"venue_address\": \"{{venue_address}}\"\n}",
+              "raw": "{\n  \"venue_name\": \"{{venue_name}}\",\n  \"venue_hall_capacity\": 300,\n  \"venue_dining_capacity\": 100,\n  \"venue_available_rooms_count\": 5,\n  \"venue_images\": [\n    \"/uploads/hall.jpg\"\n  ],\n  \"venue_documents\": [\n    \"/uploads/venue-proof.pdf\"\n  ],\n  \"pin_code\": \"560001\",\n  \"state\": \"Karnataka\",\n  \"city\": \"Bengaluru\",\n  \"area\": \"Central\",\n  \"lat\": 12.9716,\n  \"long\": 77.5946,\n  \"venue_number\": \"+919876543210\",\n  \"venue_alternative_number\": null,\n  \"venue_website_url\": \"https://example.com/hall\",\n  \"email\": \"hall@example.com\",\n  \"venue_parking_capacity\": 30,\n  \"venue_length\": \"100.50\",\n  \"venue_width\": \"50.00\",\n  \"venue_height\": \"15.00\",\n  \"refund_policy\": [\n    \"Refund terms\"\n  ],\n  \"cancellation_policy\": [\n    \"Cancellation terms\"\n  ],\n  \"description\": \"Sample venue description\",\n  \"is_active\": true,\n  \"is_cancellation_availble\": true,\n  \"venue_year_established\": 2020,\n  \"venue_address\": \"{{venue_address}}\",\n  \"cancellation_within_days\": 7,\n  \"is_cancellation_from_confirmed_date\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1521,10 +1521,10 @@
                 "{{venue_id}}"
               ]
             },
-            "description": "",
+            "description": " Cancellation days: 1-3650. false measures from booking creation; true measures from confirmed_at. Future bookings snapshot this policy.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_hall_capacity\": 350,\n  \"description\": \"Updated sample venue\",\n  \"venue_address\": \"{{venue_address}}\"\n}",
+              "raw": "{\n  \"venue_hall_capacity\": 350,\n  \"description\": \"Updated sample venue\",\n  \"venue_address\": \"{{venue_address}}\",\n  \"is_cancellation_availble\": true,\n  \"cancellation_within_days\": 7,\n  \"is_cancellation_from_confirmed_date\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1918,10 +1918,10 @@
                 "meals"
               ]
             },
-            "description": "The child ID is null/omitted to create, or populated to update an existing row on the same POST endpoint. The parent venue remains in the URL.",
+            "description": "The child ID is null/omitted to create, or populated to update an existing row on the same POST endpoint. The parent venue remains in the URL. venue_meals_images is an optional array of up to 100 image URLs/keys (2048 characters each); [] clears it, omission on update preserves it. Owner meal edits return Active venues to Pending for admin reapproval.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_meals_id\": null,\n  \"meal_deatails\": [\n    \"Rice\",\n    \"Curry\",\n    \"Dessert\"\n  ],\n  \"is_veg\": true,\n  \"is_non_veg\": false,\n  \"per_plate_price\": \"300.00\",\n  \"meals_advance_price\": \"1000.00\",\n  \"advance_return_within_date\": null,\n  \"is_cancellation_availble\": true,\n  \"cancelation_policy\": [\n    \"Cancellation terms\"\n  ],\n  \"return_policy\": [\n    \"Return terms\"\n  ]\n}",
+              "raw": "{\n  \"venue_meals_id\": null,\n  \"meal_deatails\": [\n    \"Rice\",\n    \"Curry\",\n    \"Dessert\"\n  ],\n  \"is_veg\": true,\n  \"is_non_veg\": false,\n  \"per_plate_price\": \"300.00\",\n  \"meals_advance_price\": \"1000.00\",\n  \"advance_return_within_date\": null,\n  \"is_cancellation_availble\": true,\n  \"cancelation_policy\": [\n    \"Cancellation terms\"\n  ],\n  \"return_policy\": [\n    \"Return terms\"\n  ],\n  \"venue_meals_images\": [\n    \"/uploads/meal.jpg\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1966,10 +1966,10 @@
                 "meals"
               ]
             },
-            "description": "The child ID is null/omitted to create, or populated to update an existing row on the same POST endpoint. The parent venue remains in the URL.",
+            "description": "The child ID is null/omitted to create, or populated to update an existing row on the same POST endpoint. The parent venue remains in the URL. venue_meals_images is an optional array of up to 100 image URLs/keys (2048 characters each); [] clears it, omission on update preserves it. Owner meal edits return Active venues to Pending for admin reapproval.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_meals_id\": null,\n  \"meal_deatails\": [\n    \"Rice\",\n    \"Chicken curry\"\n  ],\n  \"is_veg\": false,\n  \"is_non_veg\": true,\n  \"per_plate_price\": \"450.00\",\n  \"meals_advance_price\": \"1000.00\",\n  \"advance_return_within_date\": null,\n  \"is_cancellation_availble\": true,\n  \"cancelation_policy\": [\n    \"Cancellation terms\"\n  ],\n  \"return_policy\": [\n    \"Return terms\"\n  ]\n}",
+              "raw": "{\n  \"venue_meals_id\": null,\n  \"meal_deatails\": [\n    \"Rice\",\n    \"Chicken curry\"\n  ],\n  \"is_veg\": false,\n  \"is_non_veg\": true,\n  \"per_plate_price\": \"450.00\",\n  \"meals_advance_price\": \"1000.00\",\n  \"advance_return_within_date\": null,\n  \"is_cancellation_availble\": true,\n  \"cancelation_policy\": [\n    \"Cancellation terms\"\n  ],\n  \"return_policy\": [\n    \"Return terms\"\n  ],\n  \"venue_meals_images\": [\n    \"/uploads/meal.jpg\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2014,10 +2014,10 @@
                 "meals"
               ]
             },
-            "description": "The child ID is null/omitted to create, or populated to update an existing row on the same POST endpoint. The parent venue remains in the URL.",
+            "description": "The child ID is null/omitted to create, or populated to update an existing row on the same POST endpoint. The parent venue remains in the URL. venue_meals_images is an optional array of up to 100 image URLs/keys (2048 characters each); [] clears it, omission on update preserves it. Owner meal edits return Active venues to Pending for admin reapproval.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_meals_id\": \"{{venue_meals_id}}\",\n  \"per_plate_price\": \"325.00\",\n  \"meal_deatails\": [\n    \"Rice\",\n    \"Curry\",\n    \"Dessert\",\n    \"Soup\"\n  ]\n}",
+              "raw": "{\n  \"venue_meals_id\": \"{{venue_meals_id}}\",\n  \"per_plate_price\": \"325.00\",\n  \"meal_deatails\": [\n    \"Rice\",\n    \"Curry\",\n    \"Dessert\",\n    \"Soup\"\n  ],\n  \"venue_meals_images\": [\n    \"/uploads/meal.jpg\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2175,10 +2175,10 @@
                 "prices"
               ]
             },
-            "description": "The child ID is null/omitted to create, or populated to update an existing row on the same POST endpoint. The parent venue remains in the URL.",
+            "description": "Price save: null/missing venue_price_id creates; populated ID updates. Slot supplies times. Active dated ranges cannot overlap for the same venue and slot. Default prices require null dates. is_active=false archives a price. Select decoration and meals independently in user booking requests.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_price_id\": null,\n  \"venue_type_slot_id\": \"{{venue_type_slot_id}}\",\n  \"venue_from_date\": \"{{venue_from_date}}\",\n  \"venue_to_date\": \"{{venue_to_date}}\",\n  \"venue_from_time\": \"08:00\",\n  \"venue_to_time\": \"16:00\",\n  \"venue_price\": \"25000.00\",\n  \"venue_advance_price\": \"2500.00\",\n  \"venue_decoration_id\": \"{{venue_decoration_id}}\",\n  \"venue_decoration_from_date\": null,\n  \"venue_decoration_to_date\": null,\n  \"venue_decoration_from_time\": null,\n  \"venue_decoration_to_time\": null,\n  \"venue_meals_id\": \"{{venue_meals_id}}\",\n  \"venue_meals_from_date\": null,\n  \"venue_meals_to_date\": null,\n  \"venue_meals_from_time\": null,\n  \"venue_meals_to_time\": null,\n  \"is_default\": false\n}",
+              "raw": "{\n  \"venue_price_id\": null,\n  \"venue_type_slot_id\": \"{{venue_type_slot_id}}\",\n  \"venue_from_date\": \"{{venue_from_date}}\",\n  \"venue_to_date\": \"{{venue_to_date}}\",\n  \"venue_price\": \"25000.00\",\n  \"venue_advance_price\": \"2500.00\",\n  \"is_default\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2223,10 +2223,10 @@
                 "prices"
               ]
             },
-            "description": "The child ID is null/omitted to create, or populated to update an existing row on the same POST endpoint. The parent venue remains in the URL.",
+            "description": "Price save: null/missing venue_price_id creates; populated ID updates. Slot supplies times. Active dated ranges cannot overlap for the same venue and slot. Default prices require null dates. is_active=false archives a price. Select decoration and meals independently in user booking requests.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_price_id\": null,\n  \"venue_type_slot_id\": \"{{venue_evening_slot_id}}\",\n  \"venue_from_date\": \"{{venue_from_date}}\",\n  \"venue_to_date\": \"{{venue_to_date}}\",\n  \"venue_from_time\": \"18:00\",\n  \"venue_to_time\": \"06:00\",\n  \"venue_price\": \"30000.00\",\n  \"venue_advance_price\": \"2500.00\",\n  \"venue_decoration_id\": \"{{venue_decoration_id}}\",\n  \"venue_decoration_from_date\": null,\n  \"venue_decoration_to_date\": null,\n  \"venue_decoration_from_time\": null,\n  \"venue_decoration_to_time\": null,\n  \"venue_meals_id\": \"{{venue_nonveg_meals_id}}\",\n  \"venue_meals_from_date\": null,\n  \"venue_meals_to_date\": null,\n  \"venue_meals_from_time\": null,\n  \"venue_meals_to_time\": null,\n  \"is_default\": false\n}",
+              "raw": "{\n  \"venue_price_id\": null,\n  \"venue_type_slot_id\": \"{{venue_evening_slot_id}}\",\n  \"venue_from_date\": \"{{venue_from_date}}\",\n  \"venue_to_date\": \"{{venue_to_date}}\",\n  \"venue_price\": \"30000.00\",\n  \"venue_advance_price\": \"2500.00\",\n  \"is_default\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2271,7 +2271,7 @@
                 "prices"
               ]
             },
-            "description": "The child ID is null/omitted to create, or populated to update an existing row on the same POST endpoint. The parent venue remains in the URL. Omitted is_default keeps its current value.",
+            "description": "Price save: null/missing venue_price_id creates; populated ID updates. Slot supplies times. Active dated ranges cannot overlap for the same venue and slot. Default prices require null dates. is_active=false archives a price. Select decoration and meals independently in user booking requests.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"venue_price_id\": \"{{venue_price_id}}\",\n  \"venue_price\": \"27500.00\",\n  \"venue_advance_price\": \"3000.00\"\n}",
@@ -2318,10 +2318,10 @@
                 "prices"
               ]
             },
-            "description": "Atomically replaces a previous default for the same slot. Change is_default to false to clear. Owner changes require normal venue reapproval.",
+            "description": "Price save: null/missing venue_price_id creates; populated ID updates. Slot supplies times. Active dated ranges cannot overlap for the same venue and slot. Default prices require null dates. is_active=false archives a price. Select decoration and meals independently in user booking requests.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_price_id\": \"{{venue_price_id}}\",\n  \"is_default\": true\n}",
+              "raw": "{\n  \"venue_price_id\": \"{{venue_price_id}}\",\n  \"is_default\": true,\n  \"venue_from_date\": null,\n  \"venue_to_date\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2366,10 +2366,10 @@
                 "prices"
               ]
             },
-            "description": "The evening slot can have a different default from the morning slot. Change false to clear this default.",
+            "description": "Price save: null/missing venue_price_id creates; populated ID updates. Slot supplies times. Active dated ranges cannot overlap for the same venue and slot. Default prices require null dates. is_active=false archives a price. Select decoration and meals independently in user booking requests.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_price_id\": \"{{venue_evening_price_id}}\",\n  \"is_default\": true\n}",
+              "raw": "{\n  \"venue_price_id\": \"{{venue_evening_price_id}}\",\n  \"is_default\": true,\n  \"venue_from_date\": null,\n  \"venue_to_date\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2475,7 +2475,7 @@
                 }
               ]
             },
-            "description": "Newest first; owner scope comes from authentication. Do not add owner_id/user_id or unsupported sort parameters."
+            "description": "Newest first; owner scope comes from authentication. Do not add owner_id/user_id or unsupported sort parameters. Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -2507,7 +2507,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": ""
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -2546,7 +2546,7 @@
                 "decision"
               ]
             },
-            "description": "Accepts a requested booking and opens its advance payment deadline. Zero advance becomes not_required; otherwise user payment is required before is_confirmed=true.",
+            "description": "Accepts a requested booking and opens its advance payment deadline. Zero advance becomes not_required; otherwise user payment is required before is_confirmed=true. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"accept\"\n}",
@@ -2588,7 +2588,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": "Read booking_status, payment_state, payment details, refund_reviews and is_confirmed. The user pays through Razorpay; admins review refunds through their own APIs."
+            "description": "Read booking_status, payment_state, payment details, refund_reviews and is_confirmed. The user pays through Razorpay; admins review refunds through their own APIs. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -2666,7 +2666,7 @@
                 }
               ]
             },
-            "description": "Fill calendar_month, or disable month for the current month. Optional filters combine with AND. Limit maximum 500."
+            "description": "Fill calendar_month, or disable month for the current month. Optional filters combine with AND. Limit maximum 500. Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -2717,7 +2717,7 @@
                 }
               ]
             },
-            "description": ""
+            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -2767,7 +2767,7 @@
                 }
               ]
             },
-            "description": "calendar_day can be monday/tuesday/.../sunday, or 1-31 for a specific day in calendar_month. Invalid dates such as February 30 return 400."
+            "description": "calendar_day can be monday/tuesday/.../sunday, or 1-31 for a specific day in calendar_month. Invalid dates such as February 30 return 400. Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -2811,7 +2811,7 @@
                 "decision"
               ]
             },
-            "description": "",
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"reject\",\n  \"reason\": \"{{booking_rejection_reason}}\"\n}",

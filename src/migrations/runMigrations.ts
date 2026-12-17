@@ -8,6 +8,9 @@ import { ownerUsernamesMigration } from './018_owner_usernames_migration';
 import { venueAddressMigration } from './019_venue_address_migration';
 import { defaultVenuePricesMigration } from './020_default_venue_prices_migration';
 import { selfServiceProfilesMigration } from './021_self_service_profiles_migration';
+import { bookingCancellationMigration } from './022_booking_cancellation_migration';
+import { independentBookingOptionsMigration } from './023_independent_booking_options_migration';
+import { venueMealImagesMigration } from './024_venue_meal_images_migration';
 import { ownerAuthMigration } from './011_owner_auth_migration';
 import { adminIdentityValidationMigration } from './010_admin_identity_validation_migration';
 import { adminModulePermissionsMigration } from './009_admin_module_permissions_migration';
@@ -44,6 +47,9 @@ const migrations: Array<{ name: string; run: (client: PoolClient) => Promise<voi
   { name: '019_venue_address_migration', run: venueAddressMigration },
   { name: '020_default_venue_prices_migration', run: defaultVenuePricesMigration },
   { name: '021_self_service_profiles_migration', run: selfServiceProfilesMigration },
+  { name: '022_booking_cancellation_migration', run: bookingCancellationMigration },
+  { name: '023_independent_booking_options_migration', run: independentBookingOptionsMigration },
+  { name: '024_venue_meal_images_migration', run: venueMealImagesMigration },
 ];
 
 export async function runMigrations() {

@@ -2,7 +2,7 @@
   "info": {
     "name": "EventMitra - User API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Complete user API collection: phone OTP authentication, accounts, authenticated S3 uploads, venue discovery/date-specific or default prices, booking quote/create/list/detail, Razorpay advance payment and notifications.\n\nApply migrations through 021. Import EventMitra.User.local.postman_environment.json and select EventMitra - User Local. Keep Postman cookies enabled; user login sets an HttpOnly session cookie, not a JWT response.\n\nRun folders individually. Signup is once per account. Login and verify first; subsequent folders reuse that user session. Bank-account adds are limited to five. Select an actual local file for uploads.\n\nFor booking, fill a future booking_date; choose venue_id and booking_venue_price_id from date-aware venue detail. Quote and create show numeric guest_count and boolean package flags directly; keep the two bodies aligned. Reuse booking_idempotency_key when retrying the same request; clear it for a new intended booking.\n\nThe owner must accept using their own API before payment. In the payment folder, first fetch the owner decision. Order creation is skipped unless the returned state is Accepted/awaiting_payment. Only configured advances are collected. Zero advances need no Razorpay order.\n\nCheckout runs in the frontend. Enter its actual razorpay_payment_id and razorpay_signature before verifying; the verification request skips while those values are blank. No Razorpay secret belongs in this collection. FCM registration skips until a real user_fcm_token is provided.\n\nDevelopment OTP is 1111; OTP delivery is not connected and these auth endpoints are disabled in production. Booking notifications need server SMTP/FCM configuration and npm run booking:worker. Live uploads need server AWS configuration.\n\nSetup and complete endpoint list: docs/postman/README.md. Booking rules: docs/booking-api.md. Default prices: docs/default-venue-pricing.md.\n\nMigration 021 adds GET/PUT/DELETE /api/user/profile and GET /api/user/bookings/calendar. Bank PUT now edits all own bank fields. Soft-delete examples require run_soft_delete_profile=true. Full cURL examples and response shapes: docs/self-service-api.md.",
+    "description": "Complete user API collection: phone OTP authentication, accounts, authenticated S3 uploads, venue discovery/date-specific or default prices, booking quote/create/list/detail, Razorpay advance payment and notifications.\n\nApply migrations through 021. Import EventMitra.User.local.postman_environment.json and select EventMitra - User Local. Keep Postman cookies enabled; user login sets an HttpOnly session cookie, not a JWT response.\n\nRun folders individually. Signup is once per account. Login and verify first; subsequent folders reuse that user session. Bank-account adds are limited to five. Select an actual local file for uploads.\n\nFor booking, fill a future booking_date; choose venue_id and booking_venue_price_id from date-aware venue detail. Quote and create show numeric guest_count and boolean package flags directly; keep the two bodies aligned. Reuse booking_idempotency_key when retrying the same request; clear it for a new intended booking.\n\nThe owner must accept using their own API before payment. In the payment folder, first fetch the owner decision. Order creation is skipped unless the returned state is Accepted/awaiting_payment. Only configured advances are collected. Zero advances need no Razorpay order.\n\nCheckout runs in the frontend. Enter its actual razorpay_payment_id and razorpay_signature before verifying; the verification request skips while those values are blank. No Razorpay secret belongs in this collection. FCM registration skips until a real user_fcm_token is provided.\n\nDevelopment OTP is 1111; OTP delivery is not connected and these auth endpoints are disabled in production. Booking notifications need server SMTP/FCM configuration and npm run booking:worker. Live uploads need server AWS configuration.\n\nSetup and complete endpoint list: docs/postman/README.md. Booking rules: docs/booking-api.md. Default prices: docs/default-venue-pricing.md.\n\nMigration 021 adds GET/PUT/DELETE /api/user/profile and GET /api/user/bookings/calendar. Bank PUT now edits all own bank fields. Soft-delete examples require run_soft_delete_profile=true. Full cURL examples and response shapes: docs/self-service-api.md.\n\nMigration 022 adds cancellation_within_days and is_cancellation_from_confirmed_date venue fields, POST /api/user/bookings/:bookingId/cancel, confirmation timestamps, slot details in booking lists/calendars, and Confirmed calendar counts without Pending/Hold. See docs/booking-cancellation-api.md and docs/postman/EventMitra.Cancellation.curl.txt.\n\nMigration 023: independent booking decoration/meal selection; prices use slot times; default dates are null; active date ranges cannot overlap per venue/slot; date search checks availability before pagination. Cancellation is unrestricted while Requested; after acceptance true anchors at accepted_at and false anchors at paid_at. Full payloads: docs/independent-booking-options.md.\n\nMigration 024 adds venue_meals_images to meal create/update, venue responses, meal dropdowns and new booking snapshots. Owner-created venues stay Pending and unavailable in user/public search/detail and new booking quote/create until admin approval (Active + is_active=true). Owner edits require reapproval. See docs/venue-approval-and-meal-images.md.",
     "_postman_id": "69a707f0-3c89-45d4-a93d-316171a166dc"
   },
   "auth": {
@@ -226,6 +226,21 @@
     },
     {
       "key": "user_session_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "run_booking_cancellation",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "venue_decoration_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "venue_meals_id",
       "value": "",
       "type": "string"
     }
@@ -1175,7 +1190,7 @@
                 }
               ]
             },
-            "description": "Highest venue ratings first, with lower/unrated venues below. No coordinates are needed for rating ordering. Enable booking_date to include effective prices."
+            "description": "Highest venue ratings first, with lower/unrated venues below. No coordinates are needed for rating ordering. Enable booking_date to include effective prices. Includes price, slot, decoration and meals arrays. With booking_date, discovery excludes venues without a free priced slot; dated prices take priority over defaults. Detail returns is_available and available prices. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1185,6 +1200,23 @@
                 "exec": [
                   "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
                   "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  const venue = Array.isArray(data.items) ? data.items[0] : data;",
+                  "  if (venue) {",
+                  "    for (const [key, table] of [['venue_decoration_id', 'venue_decoration_details'], ['venue_meals_id', 'venue_meals_details']]) {",
+                  "      if (!pm.environment.get(key) && venue[table] && venue[table][0]) pm.environment.set(key, venue[table][0][key]);",
+                  "    }",
+                  "  }",
+                  "}"
                 ]
               }
             }
@@ -1267,7 +1299,7 @@
                 }
               ]
             },
-            "description": "Both lat and long are required for distance/radius. distance_km limits the radius in kilometres. Optional booking_date also returns effective prices."
+            "description": "Both lat and long are required for distance/radius. distance_km limits the radius in kilometres. Optional booking_date also returns effective prices. Includes price, slot, decoration and meals arrays. With booking_date, discovery excludes venues without a free priced slot; dated prices take priority over defaults. Detail returns is_available and available prices. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1277,6 +1309,23 @@
                 "exec": [
                   "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
                   "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  const venue = Array.isArray(data.items) ? data.items[0] : data;",
+                  "  if (venue) {",
+                  "    for (const [key, table] of [['venue_decoration_id', 'venue_decoration_details'], ['venue_meals_id', 'venue_meals_details']]) {",
+                  "      if (!pm.environment.get(key) && venue[table] && venue[table][0]) pm.environment.set(key, venue[table][0][key]);",
+                  "    }",
+                  "  }",
+                  "}"
                 ]
               }
             }
@@ -1346,7 +1395,7 @@
                 }
               ]
             },
-            "description": "Set a real future booking_date. Each active slot returns matching date-specific prices, otherwise its default. Price rows identify is_default and price_source; has_price_for_date=false means no configured effective price. This is pricing, not a reservation guarantee."
+            "description": "Set a real future booking_date. Each active slot returns matching date-specific prices, otherwise its default. Price rows identify is_default and price_source; has_price_for_date=false means no configured effective price. This is pricing, not a reservation guarantee. Includes price, slot, decoration and meals arrays. With booking_date, discovery excludes venues without a free priced slot; dated prices take priority over defaults. Detail returns is_available and available prices. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1356,6 +1405,23 @@
                 "exec": [
                   "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
                   "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  const venue = Array.isArray(data.items) ? data.items[0] : data;",
+                  "  if (venue) {",
+                  "    for (const [key, table] of [['venue_decoration_id', 'venue_decoration_details'], ['venue_meals_id', 'venue_meals_details']]) {",
+                  "      if (!pm.environment.get(key) && venue[table] && venue[table][0]) pm.environment.set(key, venue[table][0][key]);",
+                  "    }",
+                  "  }",
+                  "}"
                 ]
               }
             }
@@ -1378,7 +1444,7 @@
                 "{{venue_id}}"
               ]
             },
-            "description": "Undated detail returns slots, prices, decorations, meals and amenities. Use the next request to resolve the selected booking date."
+            "description": "Undated detail returns slots, prices, decorations, meals and amenities. Use the next request to resolve the selected booking date. Includes price, slot, decoration and meals arrays. With booking_date, discovery excludes venues without a free priced slot; dated prices take priority over defaults. Detail returns is_available and available prices. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1388,6 +1454,23 @@
                 "exec": [
                   "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
                   "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  const venue = Array.isArray(data.items) ? data.items[0] : data;",
+                  "  if (venue) {",
+                  "    for (const [key, table] of [['venue_decoration_id', 'venue_decoration_details'], ['venue_meals_id', 'venue_meals_details']]) {",
+                  "      if (!pm.environment.get(key) && venue[table] && venue[table][0]) pm.environment.set(key, venue[table][0][key]);",
+                  "    }",
+                  "  }",
+                  "}"
                 ]
               }
             }
@@ -1416,7 +1499,7 @@
                 }
               ]
             },
-            "description": "Set a real future booking_date. Each active slot returns matching date-specific prices, otherwise its default. Price rows identify is_default and price_source; has_price_for_date=false means no configured effective price. This is pricing, not a reservation guarantee. Set booking_venue_price_id from a returned price. Choose deliberately; this collection does not auto-select a venue/package."
+            "description": "Set a real future booking_date. Each active slot returns matching date-specific prices, otherwise its default. Price rows identify is_default and price_source; has_price_for_date=false means no configured effective price. This is pricing, not a reservation guarantee. Set booking_venue_price_id from a returned price. Choose deliberately; this collection does not auto-select a venue/package. Includes price, slot, decoration and meals arrays. With booking_date, discovery excludes venues without a free priced slot; dated prices take priority over defaults. Detail returns is_available and available prices. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1426,6 +1509,23 @@
                 "exec": [
                   "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
                   "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  const venue = Array.isArray(data.items) ? data.items[0] : data;",
+                  "  if (venue) {",
+                  "    for (const [key, table] of [['venue_decoration_id', 'venue_decoration_details'], ['venue_meals_id', 'venue_meals_details']]) {",
+                  "      if (!pm.environment.get(key) && venue[table] && venue[table][0]) pm.environment.set(key, venue[table][0][key]);",
+                  "    }",
+                  "  }",
+                  "}"
                 ]
               }
             }
@@ -1459,10 +1559,10 @@
                 "quote"
               ]
             },
-            "description": "Returns the resolved venue_price_id, requested_venue_price_id, is_default, price_source, total, configured advance and balance. A quote does not reserve inventory.",
+            "description": "Returns the resolved venue_price_id, requested_venue_price_id, is_default, price_source, total, configured advance and balance. A quote does not reserve inventory. Select venue_decoration_id/venue_meals_id from venue details. Remove an optional ID (or send null) when not selected, and set its include flag false. The server uses the date-specific price for the selected slot before its default. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_price_id\": \"{{booking_venue_price_id}}\",\n  \"booking_date\": \"{{booking_date}}\",\n  \"guest_count\": 10,\n  \"include_decoration\": false,\n  \"include_meals\": false,\n  \"contact_email\": \"{{booking_contact_email}}\"\n}",
+              "raw": "{\n  \"venue_price_id\": \"{{booking_venue_price_id}}\",\n  \"booking_date\": \"{{booking_date}}\",\n  \"guest_count\": 10,\n  \"include_decoration\": false,\n  \"include_meals\": false,\n  \"contact_email\": \"{{booking_contact_email}}\",\n  \"venue_id\": \"{{venue_id}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1508,10 +1608,10 @@
                 "bookings"
               ]
             },
-            "description": "The first request returns 201; retrying the same body/key returns the same booking with 200. A changed body with the same key returns 409. Set booking_idempotency_key to an empty value in the active environment before creating a new intended booking. Do not generate a new key to retry a timed-out request.",
+            "description": "The first request returns 201; retrying the same body/key returns the same booking with 200. A changed body with the same key returns 409. Set booking_idempotency_key to an empty value in the active environment before creating a new intended booking. Do not generate a new key to retry a timed-out request. Select venue_decoration_id/venue_meals_id from venue details. Remove an optional ID (or send null) when not selected, and set its include flag false. The server uses the date-specific price for the selected slot before its default. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venue_price_id\": \"{{booking_venue_price_id}}\",\n  \"booking_date\": \"{{booking_date}}\",\n  \"guest_count\": 10,\n  \"include_decoration\": false,\n  \"include_meals\": false,\n  \"contact_email\": \"{{booking_contact_email}}\"\n}",
+              "raw": "{\n  \"venue_price_id\": \"{{booking_venue_price_id}}\",\n  \"booking_date\": \"{{booking_date}}\",\n  \"guest_count\": 10,\n  \"include_decoration\": false,\n  \"include_meals\": false,\n  \"contact_email\": \"{{booking_contact_email}}\",\n  \"venue_id\": \"{{venue_id}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1559,7 +1659,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": ""
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1637,7 +1737,7 @@
                 }
               ]
             },
-            "description": "Fill calendar_month, or disable month for the current month. Optional filters combine with AND. Limit maximum 500."
+            "description": "Fill calendar_month, or disable month for the current month. Optional filters combine with AND. Limit maximum 500. Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1688,7 +1788,7 @@
                 }
               ]
             },
-            "description": ""
+            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1738,7 +1838,7 @@
                 }
               ]
             },
-            "description": "calendar_day can be monday/tuesday/.../sunday, or 1-31 for a specific day in calendar_month. Invalid dates such as February 30 return 400."
+            "description": "calendar_day can be monday/tuesday/.../sunday, or 1-31 for a specific day in calendar_month. Invalid dates such as February 30 return 400. Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1805,7 +1905,7 @@
                 }
               ]
             },
-            "description": "Search booking code/venue name. Supported filters: booking_status, payment_state and venue_id. Results are newest first; do not add unsupported owner/user IDs or sort parameters."
+            "description": "Search booking code/venue name. Supported filters: booking_status, payment_state and venue_id. Results are newest first; do not add unsupported owner/user IDs or sort parameters. Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1837,7 +1937,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": ""
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1876,7 +1976,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": "Updates booking_status and booking_payment_state for the order-creation guard. Accepted/awaiting_payment is required. Rejected or expired bookings cannot start payment. not_required means zero advance."
+            "description": "Updates booking_status and booking_payment_state for the order-creation guard. Accepted/awaiting_payment is required. Rejected or expired bookings cannot start payment. not_required means zero advance. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1910,7 +2010,7 @@
                 "payment-order"
               ]
             },
-            "description": "Run Check owner acceptance first. Skips until the stored state is Accepted/awaiting_payment. Response amount is integer paise. 202 means order reconciliation is pending; retry later without creating a new booking. A zero configured advance requires no order. Server Razorpay credentials must be configured."
+            "description": "Run Check owner acceptance first. Skips until the stored state is Accepted/awaiting_payment. Response amount is integer paise. 202 means order reconciliation is pending; retry later without creating a new booking. A zero configured advance requires no order. Server Razorpay credentials must be configured. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -1961,7 +2061,7 @@
                 "verify-payment"
               ]
             },
-            "description": "Enter actual callback payment ID/signature in the environment. The server verifies its stored order, signature, exact INR amount and capture through Razorpay. No client-side signing secret is required. 202 means capture is pending.",
+            "description": "Enter actual callback payment ID/signature in the environment. The server verifies its stored order, signature, exact INR amount and capture through Razorpay. No client-side signing secret is required. 202 means capture is pending. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"razorpay_order_id\": \"{{razorpay_order_id}}\",\n  \"razorpay_payment_id\": \"{{razorpay_payment_id}}\",\n  \"razorpay_signature\": \"{{razorpay_signature}}\"\n}",
@@ -2012,7 +2112,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": "Display is_confirmed from the response. An Accepted booking confirms only with paid/not_required. Worker/webhooks may finish capture verification after the initial callback."
+            "description": "Display is_confirmed from the response. An Accepted booking confirms only with paid/not_required. Worker/webhooks may finish capture verification after the initial callback. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
           },
           "event": [
             {
@@ -2296,6 +2396,66 @@
                 "exec": [
                   "pm.test('Expected HTTP status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
                   "pm.test('API response status', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Optional user cancellation",
+      "item": [
+        {
+          "name": "Cancel my booking - explicit opt-in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/user/bookings/{{booking_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "user",
+                "bookings",
+                "{{booking_id}}",
+                "cancel"
+              ]
+            },
+            "description": "Requires the configured cancellation policy and window. Captured payments enter admin refund review. Set run_booking_cancellation=true to execute. The selected booking will be cancelled. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Plans changed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (String(pm.variables.get('run_booking_cancellation')) !== 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Booking cancelled', function () { pm.expect(pm.response.code).to.eql(200); pm.expect(pm.response.json().data.booking_status).to.eql('Cancelled'); });"
                 ]
               }
             }

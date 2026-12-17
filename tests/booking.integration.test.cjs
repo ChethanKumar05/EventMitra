@@ -120,6 +120,39 @@ test('Venue discovery, booking acceptance, Razorpay and notification delivery',{
     const detail=await user('/venues/'+venueA);assert.equal(detail.status,200);assert.equal(detail.data.venue_type_slots.length,2);assert.equal(detail.data.venue_price_details.length,2);assert.equal(detail.data.venue_documents,undefined);assert.equal(detail.data.owner_id,undefined);
   });
 
+  await t.test('Owner-created venues require admin approval for every user discovery and booking entry point',async()=>{
+    const created=await owner('/venues','POST',{venue_name:'Approval workflow test',is_active:true});assert.equal(created.status,201);assert.equal(created.data.status,'Pending');
+    const venue=created.data.venue_id;
+    const slot=(await owner(`/venues/${venue}/type-slots`,'POST',{slot_name:'Morning',from_time:'08:00',to_time:'16:00'})).data.venue_type_slot_id;
+    const images=['uploads/meals/approval-meal.jpg'];
+    const meal=await owner(`/venues/${venue}/meals`,'POST',{is_veg:true,per_plate_price:100,venue_meals_images:images});assert.equal(meal.status,201);
+    const price=await owner(`/venues/${venue}/prices`,'POST',{venue_type_slot_id:slot,is_default:true,venue_from_date:null,venue_to_date:null,venue_price:1000,venue_advance_price:100});assert.equal(price.status,201);
+    const input={venue_id:venue,venue_price_id:price.data.venue_price_id,venue_meals_id:meal.data.venue_meals_id,booking_date:date(150),guest_count:10};
+    async function hidden(){
+      for(const suffix of ['',`&booking_date=${input.booking_date}`])assert.equal((await user('/venues?search=Approval%20workflow%20test'+suffix)).data.total,0);
+      for(const suffix of ['',`?booking_date=${input.booking_date}`])assert.equal((await user(`/venues/${venue}`+suffix)).status,404);
+      assert.equal((await request('/api/venues?search=Approval%20workflow%20test')).data.total,0);assert.equal((await request('/api/venues/'+venue)).status,404);
+      assert.equal((await user('/bookings/quote','POST',input)).status,409);assert.equal((await create(input)).status,409,'Knowing a price ID cannot bypass venue approval');
+    }
+    await hidden();assert.equal((await owner('/venues/'+venue,'PUT',{status:'Active'})).status,400,'Owners cannot approve themselves');
+    assert.equal((await admin('/venues/'+venue,'PUT',{status:'Active',is_active:true})).status,200);
+    const visible=await user('/venues?search=Approval%20workflow%20test&booking_date='+input.booking_date);assert.equal(visible.data.total,1);assert.deepEqual(visible.data.items[0].venue_meals_details[0].venue_meals_images,images);
+    assert.deepEqual((await user('/venues/'+venue)).data.venue_meals_details[0].venue_meals_images,images);
+    assert.equal((await user('/bookings/quote','POST',input)).status,200);
+    const booking=await create(input);assert.equal(booking.status,201);assert.deepEqual(booking.data.meals_details.venue_meals_images,images);
+    for(const call of [user,owner]){
+      assert.deepEqual((await call('/bookings?search='+booking.data.booking_code)).data.items[0].meals_details.venue_meals_images,images);
+      assert.deepEqual((await call('/bookings/calendar?date='+input.booking_date)).data.items[0].meals_details.venue_meals_images,images);
+    }
+    const changed=await owner(`/venues/${venue}/meals`,'POST',{venue_meals_id:meal.data.venue_meals_id,venue_meals_images:['uploads/meals/new-photo.jpg']});assert.equal(changed.status,200);
+    assert.equal((await owner('/venues/'+venue)).data.status,'Pending');await hidden();
+    assert.deepEqual((await user('/bookings/'+booking.data.booking_id)).data.meals_details.venue_meals_images,images,'Historical bookings retain their meal snapshot while the venue awaits reapproval');
+    await admin('/venues/'+venue,'PUT',{status:'Active',is_active:false});await hidden();
+    await admin('/venues/'+venue,'PUT',{status:'Active',is_active:true});assert.equal((await user('/venues/'+venue)).status,200);
+    await admin('/venues/'+venue,'PUT',{status:'Pending'});
+    await pool.query('DELETE FROM public.booking_request_limits');
+  });
+
   await t.test('Server-priced quote, booking creation, idempotency and scoped notifications',async()=>{
     const quote=await user('/bookings/quote','POST',body());assert.equal(quote.status,200,quote.message);assert.equal(quote.data.total_amount,'13200.00');assert.equal(quote.data.advance_amount,'2750.00');assert.equal(quote.data.balance_amount,'10450.00');
     for(const patch of [{guest_count:0},{guest_count:101},{booking_date:'2027-02-30'},{booking_date:'2020-01-01'},{include_meals:'true'},{total_amount:1},{user_id:userB}])assert.ok([400,409].includes((await create(body(30,patch))).status));
@@ -167,7 +200,10 @@ test('Venue discovery, booking acceptance, Razorpay and notification delivery',{
     mainPayment.status='captured';mainPayment.captured=true;orders.get(mainOrder).status='paid';orders.get(mainOrder).amount_paid=mainPayment.amount;
     const paid=await verify(mainBooking,mainOrder,mainPayment.id);assert.equal(paid.status,200,paid.message);assert.equal(paid.data.payment_state,'paid');assert.equal(paid.data.is_advance_paid,true);assert.equal(paid.data.is_confirmed,true);
     assert.equal(paid.data.booking_price_details.total_amount,13200,'Price snapshot survives config edits');
+    assert.ok(paid.data.confirmed_at,'Payment capture records the confirmation time');
+    const confirmedAt=paid.data.confirmed_at;
     assert.equal((await verify(mainBooking,mainOrder,mainPayment.id)).status,200);
+    assert.equal((await user('/bookings/'+mainBooking)).data.confirmed_at,confirmedAt,'Repeated payment verification must not extend the cancellation window');
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM public.notifications WHERE event_key=$1',['advance_paid:'+mainBooking])).rows[0].n,3);
   });
 
@@ -253,10 +289,10 @@ test('Venue discovery, booking acceptance, Razorpay and notification delivery',{
     const venue=(await admin('/venues','POST',{owner_id:ownerA,venue_name:'Default Pricing Hall',city:'Bengaluru',lat:0,long:0,status:'Active',is_active:true,venue_hall_capacity:100})).data.venue_id;
     const daySlot=(await admin(`/venues/${venue}/type-slots`,'POST',{slot_name:'Day',from_time:'08:00',to_time:'16:00'})).data.venue_type_slot_id;
     const lateSlot=(await admin(`/venues/${venue}/type-slots`,'POST',{slot_name:'Night',from_time:'18:00',to_time:'06:00'})).data.venue_type_slot_id;
-    const basePrice={venue_type_slot_id:daySlot,venue_from_date:date(1),venue_to_date:date(2),venue_from_time:'08:00',venue_to_time:'16:00',venue_price:1000,venue_advance_price:100};
-    const fallback=await admin(`/venues/${venue}/prices`,'POST',{...basePrice,is_default:true});assert.equal(fallback.status,201,fallback.message);
+    const basePrice={venue_type_slot_id:daySlot,venue_from_date:date(1),venue_to_date:date(2),venue_price:1000,venue_advance_price:100};
+    const fallback=await admin(`/venues/${venue}/prices`,'POST',{...basePrice,venue_from_date:null,venue_to_date:null,is_default:true});assert.equal(fallback.status,201,fallback.message);
     const dated=await admin(`/venues/${venue}/prices`,'POST',{...basePrice,venue_from_date:date(60),venue_to_date:date(65),venue_price:2000,venue_advance_price:200});assert.equal(dated.status,201);assert.equal(dated.data.is_default,false);
-    const nightFallback=await admin(`/venues/${venue}/prices`,'POST',{...basePrice,venue_type_slot_id:lateSlot,venue_from_time:'18:00',venue_to_time:'06:00',is_default:true});assert.equal(nightFallback.status,201);
+    const nightFallback=await admin(`/venues/${venue}/prices`,'POST',{...basePrice,venue_type_slot_id:lateSlot,venue_from_date:null,venue_to_date:null,is_default:true});assert.equal(nightFallback.status,201);
     const fallbackId=fallback.data.venue_price_id,datedId=dated.data.venue_price_id,nightId=nightFallback.data.venue_price_id;
     const read=offset=>user(`/venues/${venue}?booking_date=${date(offset)}`);
     const dayPrice=response=>response.data.venue_price_details.find(row=>row.venue_type_slot_id===daySlot);
@@ -272,7 +308,7 @@ test('Venue discovery, booking acceptance, Razorpay and notification delivery',{
     const input={venue_price_id:fallbackId,booking_date:date(70),guest_count:10,include_decoration:false,include_meals:false};
     const quote=await user('/bookings/quote','POST',input);assert.equal(quote.status,200,quote.message);assert.equal(quote.data.venue_price_id,fallbackId);assert.equal(quote.data.venue_amount,'1000.00');assert.equal(quote.data.advance_amount,'110.00');assert.equal(quote.data.price_source,'default');assert.equal(quote.data.is_default,true);
     const staleInput={...input,venue_price_id:datedId};const resolved=await user('/bookings/quote','POST',staleInput);assert.equal(resolved.status,200);assert.equal(resolved.data.venue_price_id,fallbackId);assert.equal(resolved.data.requested_venue_price_id,datedId);
-    assert.equal((await user('/bookings/quote','POST',{...input,booking_date:date(60)})).status,409,'A client cannot force a cheaper default over date-specific prices');
+    assert.equal((await user('/bookings/quote','POST',{...input,booking_date:date(60)})).data.venue_price_id,datedId,'The server chooses a dated price even when the client submits a default ID');
     const exact=await user('/bookings/quote','POST',{...input,venue_price_id:datedId,booking_date:date(60)});assert.equal(exact.status,200);assert.equal(exact.data.venue_amount,'2000.00');assert.equal(exact.data.price_source,'date_specific');
     await pool.query('DELETE FROM public.booking_request_limits');
     const key=randomBytes(16).toString('hex'),created=await create(staleInput,key);assert.equal(created.status,201,created.message);assert.equal(created.data.venue_price_id,fallbackId);assert.equal(created.data.price_snapshot.price.is_default,true);assert.equal(created.data.price_snapshot.price_source,'default');assert.equal(created.data.booking_payment_details[0].payment_amount,110);
@@ -283,7 +319,96 @@ test('Venue discovery, booking acceptance, Razorpay and notification delivery',{
     await admin(`/venues/${venue}/type-slots`,'POST',{venue_type_slot_id:daySlot,is_active:true});
     for(const id of [fallbackId,nightId])assert.equal((await admin(`/venues/${venue}/prices`,'POST',{venue_price_id:id,is_default:false})).status,200);
     const unavailable=await read(70);assert.deepEqual(unavailable.data.venue_price_details,[]);assert.equal(unavailable.data.has_price_for_date,false);assert.equal((await user('/bookings/quote','POST',staleInput)).status,409);
-    const noPriceSearch=await user('/venues?search=Default%20Pricing%20Hall&booking_date='+date(70));assert.equal(noPriceSearch.data.total,1);assert.equal(noPriceSearch.data.items[0].has_price_for_date,false,'Venues without pricing remain identifiable and are never given a fabricated zero price');
+    const noPriceSearch=await user('/venues?search=Default%20Pricing%20Hall&booking_date='+date(70));assert.equal(noPriceSearch.data.total,0,'Date search excludes venues without an available effective price');
+  });
+
+  await t.test('Venue cancellation policies, deadlines, ownership and paid refund review',async()=>{
+    await pool.query('DELETE FROM public.booking_request_limits');
+    const rules={is_cancellation_availble:true,cancellation_within_days:7,is_cancellation_from_confirmed_date:true};
+    for(const input of [{...rules,cancellation_within_days:0},{...rules,cancellation_within_days:1.5},{...rules,cancellation_within_days:'7'},{...rules,is_cancellation_from_confirmed_date:'true'},{is_cancellation_availble:true}]){
+      assert.equal((await owner('/venues','POST',{venue_name:'Invalid cancellation',...input})).status,400);
+    }
+    const owned=await owner('/venues','POST',{venue_name:'Cancellation owner venue',...rules});assert.equal(owned.status,201,owned.message);
+    assert.equal((await owner('/venues/'+owned.data.venue_id,'PUT',{is_cancellation_from_confirmed_date:true})).data.is_cancellation_from_confirmed_date,true);
+    assert.equal((await admin('/venues/'+owned.data.venue_id,'PUT',{cancellation_within_days:5})).data.cancellation_within_days,5);
+    assert.equal((await owner('/venues?search=Cancellation%20owner')).data.items[0].cancellation_within_days,5);
+    assert.equal((await admin('/venues','POST',{owner_id:ownerA,venue_name:'Admin cancellation venue',...rules})).status,201);
+    assert.equal((await admin('/venues/'+venueA,'PUT',rules)).status,200);
+    assert.equal((await user('/venues/'+venueA)).data.cancellation_within_days,7);
+    const cancel=(id,cookie=userCookie)=>user('/bookings/'+id+'/cancel','POST',{reason:'Plans changed'},cookie);
+    const disabled=await create(body(101));assert.equal(disabled.status,201);
+    await pool.query(`UPDATE public.booking SET price_snapshot=jsonb_set(price_snapshot,'{cancellation_rules,is_cancellation_availble}','false') WHERE booking_id=$1`,[disabled.data.booking_id]);
+    assert.equal((await cancel(disabled.data.booking_id)).status,200,'Before acceptance cancellation ignores the disabled venue policy');
+    const disabledAccepted=await create(body(109));await pool.query("UPDATE public.booking SET price_snapshot=jsonb_set(price_snapshot,'{cancellation_rules,is_cancellation_availble}','false') WHERE booking_id=$1",[disabledAccepted.data.booking_id]);await accept(disabledAccepted.data.booking_id);assert.equal((await cancel(disabledAccepted.data.booking_id)).status,409);
+    const expired=await create(body(102));assert.equal(expired.status,201);
+    await accept(expired.data.booking_id);await pool.query("UPDATE public.booking SET accepted_at=now()-interval '8 days' WHERE booking_id=$1",[expired.data.booking_id]);assert.equal((await cancel(expired.data.booking_id)).status,409);
+    const requested=await create(body(103));assert.equal(requested.status,201);
+    assert.equal((await cancel(requested.data.booking_id,otherCookie)).status,404);
+    assert.equal((await request('/api/user/bookings/'+requested.data.booking_id+'/cancel','POST',{reason:'No session'})).status,401);
+    assert.equal((await user('/bookings/'+requested.data.booking_id+'/cancel','POST',{reason:'',user_id:userB})).status,400);
+    const stopped=await cancel(requested.data.booking_id);assert.equal(stopped.status,200,stopped.message);assert.equal(stopped.data.booking_status,'Cancelled');assert.ok(stopped.data.cancelled_at);assert.equal(stopped.data.is_confirmed,false);
+    assert.equal((await cancel(requested.data.booking_id)).data.cancelled_at,stopped.data.cancelled_at);
+    assert.equal((await accept(requested.data.booking_id)).status,409);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM public.notifications WHERE event_key=$1",['cancelled:'+requested.data.booking_id])).rows[0].n,3);
+    await admin('/venues/'+venueA,'PUT',{...rules,is_cancellation_from_confirmed_date:true});
+    const paidBooking=await create(body(104));assert.equal(paidBooking.status,201);const id=paidBooking.data.booking_id;
+    await pool.query("UPDATE public.booking SET created_at=now()-interval '30 days' WHERE booking_id=$1",[id]);
+    const accepted=await accept(id);assert.equal(accepted.status,200);assert.equal(accepted.data.confirmed_at,null);
+    const checkout=await user('/bookings/'+id+'/payment-order','POST'),payment=pay(checkout.data.order_id);
+    const captured=await verify(id,checkout.data.order_id,payment.id);assert.equal(captured.status,200);assert.equal(captured.data.is_confirmed,true);assert.ok(captured.data.confirmed_at);
+    for(const [kind,call] of [['user',user],['owner',owner]]){
+      const list=await call('/bookings?search='+captured.data.booking_code);assert.equal(list.status,200);assert.equal(list.data.items[0].venue_type_slot_id,slotId);assert.equal(list.data.items[0].slot_details.slot_name,'Morning');assert.equal(list.data.items[0].is_confirmed,true);
+      const calendar=await call('/bookings/calendar?date='+date(104));assert.equal(calendar.status,200);assert.equal(calendar.data.items[0].slot_details.venue_type_slot_id,slotId);assert.equal(calendar.data.days[0].status_counts.Confirmed,1);assert.equal(calendar.data.days[0].status_counts.Pending,undefined);assert.equal(calendar.data.days[0].status_counts.Hold,undefined);
+    }
+    await pool.query("UPDATE public.venue_type_slots SET slot_name='Changed later' WHERE venue_type_slot_id=$1",[slotId]);
+    assert.equal((await user('/bookings?search='+captured.data.booking_code)).data.items[0].slot_details.slot_name,'Morning','The response keeps the slot selected when booking');
+    await admin('/venues/'+venueA,'PUT',{is_cancellation_availble:false});
+    const refundsBefore=refundCalls,cancelled=await cancel(id);assert.equal(cancelled.status,200,cancelled.message);assert.equal(cancelled.data.payment_state,'refund_review');assert.equal(cancelled.data.refund_reviews.length,1);assert.equal(cancelled.data.refund_reviews[0].status,'Pending');assert.equal(cancelled.data.is_confirmed,false);assert.equal(refundCalls,refundsBefore);
+    assert.equal((await cancel(id)).data.refund_reviews.length,1);
+    await admin('/venues/'+venueA,'PUT',{...rules,is_cancellation_from_confirmed_date:true});
+    const beforeConfirmation=await create(body(105));assert.equal(beforeConfirmation.status,201);assert.equal((await cancel(beforeConfirmation.data.booking_id)).status,200,'Enabled cancellation remains available before confirmation');
+    const oldConfirmation=await create(body(106));assert.equal(oldConfirmation.status,201);
+    await accept(oldConfirmation.data.booking_id);await pool.query("UPDATE public.booking SET accepted_at=now()-interval '8 days' WHERE booking_id=$1",[oldConfirmation.data.booking_id]);assert.equal((await cancel(oldConfirmation.data.booking_id)).status,409);
+    const past=await create(body(107));assert.equal(past.status,201);
+    await accept(past.data.booking_id);await pool.query("UPDATE public.booking SET booking_from=now()-interval '2 hours',booking_to=now()-interval '1 hour' WHERE booking_id=$1",[past.data.booking_id]);assert.equal((await cancel(past.data.booking_id)).status,409,'Cancellation never extends beyond event start');
+    await admin('/venues/'+venueA,'PUT',{...rules,is_cancellation_from_confirmed_date:false});
+    const paymentAnchored=await create(body(110));assert.equal(paymentAnchored.status,201);const anchoredId=paymentAnchored.data.booking_id;
+    await accept(anchoredId);await pool.query("UPDATE public.booking SET accepted_at=now()-interval '30 days' WHERE booking_id=$1",[anchoredId]);
+    assert.equal((await cancel(anchoredId)).status,409,'Accepted bookings configured from payment cannot cancel until payment is verified');
+    const anchoredOrder=await user('/bookings/'+anchoredId+'/payment-order','POST'),anchoredPayment=pay(anchoredOrder.data.order_id);
+    const anchoredPaid=await verify(anchoredId,anchoredOrder.data.order_id,anchoredPayment.id);assert.ok(anchoredPaid.data.paid_at);
+    await pool.query("UPDATE public.booking SET paid_at=now()-interval '8 days' WHERE booking_id=$1",[anchoredId]);assert.equal((await cancel(anchoredId)).status,409,'An expired payment-based deadline is enforced');
+    await pool.query('UPDATE public.booking SET paid_at=now() WHERE booking_id=$1',[anchoredId]);assert.equal((await cancel(anchoredId)).status,200,'Payment anchor ignores an older acceptance date');
+    await pool.query('UPDATE public.venue_price_details SET venue_advance_price=0 WHERE venue_price_id=$1',[priceId]);
+    const free=await create(body(108,{include_decoration:false,include_meals:false}));assert.equal(free.status,201);
+    const confirmedFree=await accept(free.data.booking_id);assert.equal(confirmedFree.data.is_confirmed,true);assert.ok(confirmedFree.data.confirmed_at);
+  });
+
+  await t.test('Users independently choose venue packages; discovery checks date prices and reservations',async()=>{
+    await pool.query('DELETE FROM public.booking_request_limits');
+    const venue=(await admin('/venues','POST',{owner_id:ownerA,venue_name:'Independent options hall',status:'Active',is_active:true})).data.venue_id;
+    const slot=(await admin(`/venues/${venue}/type-slots`,'POST',{slot_name:'Overnight',from_time:'18:00',to_time:'06:00'})).data.venue_type_slot_id;
+    const price=await admin(`/venues/${venue}/prices`,'POST',{venue_type_slot_id:slot,is_default:true,venue_from_date:null,venue_to_date:null,venue_price:1000,venue_advance_price:100});assert.equal(price.status,201,price.message);
+    const decoration=(await admin(`/venues/${venue}/decorations`,'POST',{venue_decoration_name:'Selected flowers',venue_decoration_price:500,venue_decoration_advance_price:50})).data.venue_decoration_id;
+    const meals=(await admin(`/venues/${venue}/meals`,'POST',{is_veg:true,per_plate_price:100,meals_advance_price:100})).data.venue_meals_id;
+    const input={venue_id:venue,venue_price_id:price.data.venue_price_id,venue_decoration_id:decoration,venue_meals_id:meals,booking_date:date(130),guest_count:10};
+    const quote=await user('/bookings/quote','POST',input);assert.equal(quote.status,200,quote.message);assert.equal(quote.data.total_amount,'2750.00');assert.equal(quote.data.advance_amount,'275.00');assert.equal(quote.data.venue_decoration_id,decoration);assert.equal(quote.data.venue_meals_id,meals);assert.equal(new Date(quote.data.booking_to)-new Date(quote.data.booking_from),12*3600000,'Only slot times define the booking window');
+    for(const patch of [{venue_id:venueA},{venue_decoration_id:decorationId},{venue_meals_id:mealId}])assert.equal((await user('/bookings/quote','POST',{...input,...patch})).status,409,'Cross-venue selections are rejected');
+    assert.equal((await user('/bookings/quote','POST',{...input,include_decoration:false})).status,400);
+    const search=()=>user('/venues?search=Independent%20options%20hall&booking_date='+input.booking_date);
+    const before=await search();assert.equal(before.data.total,1);assert.equal(before.data.items[0].venue_decoration_details[0].venue_decoration_id,decoration);assert.equal(before.data.items[0].venue_meals_details[0].venue_meals_id,meals);assert.equal(before.data.items[0].venue_price_details[0].venue_from_time,undefined);
+    const created=await create(input);assert.equal(created.status,201,created.message);const id=created.data.booking_id;assert.equal(created.data.venue_decoration_id,decoration);assert.equal(created.data.venue_meals_id,meals);
+    assert.equal((await search()).data.total,1,'Requested bookings do not reserve a slot');
+    await accept(id);assert.equal((await search()).data.total,0,'A fully reserved venue is filtered before pagination');
+    const detail=await user(`/venues/${venue}?booking_date=${input.booking_date}`);assert.equal(detail.data.is_available,false);assert.deepEqual(detail.data.venue_price_details,[]);
+    for(const call of [user,owner]){
+      const list=await call('/bookings?search='+created.data.booking_code);assert.equal(list.data.items[0].venue_decoration_id,decoration);assert.equal(list.data.items[0].meals_details.venue_meals_id,meals);
+      const calendar=await call('/bookings/calendar?date='+input.booking_date);assert.equal(calendar.data.items[0].venue_meals_id,meals);assert.equal(calendar.data.items[0].decoration_details.venue_decoration_id,decoration);assert.ok(calendar.data.items[0].accepted_at);
+    }
+    await admin(`/venues/${venue}/decorations`,'POST',{venue_decoration_id:decoration,venue_decoration_price:999});
+    assert.equal((await user('/bookings/'+id)).data.decoration_details.venue_decoration_price,500,'Booked package details are immutable');
+    await pool.query("UPDATE public.booking SET payment_expires_at=now()-interval '1 second' WHERE booking_id=$1",[id]);
+    assert.equal((await search()).data.total,1,'Expired unpaid reservations do not hide availability while the worker catches up');
   });
 
   await t.test('SMTP and Firebase delivery use a durable outbox, scoped tokens and retries',async()=>{

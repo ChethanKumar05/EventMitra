@@ -1,5 +1,11 @@
 # EventMitra Postman setup
 
+Migration **024** adds `venue_meals_images` to owner/admin meal POST examples and meal read/booking responses. Admin approval already controls all new user venue search and booking requests. [Approval flow and meal image payloads](../venue-approval-and-meal-images.md).
+
+Migration **023**: import the complete [User](EventMitra.User.postman_collection.json), [Owner](EventMitra.Owner.postman_collection.json) and [Admin](EventMitra.Admin.postman_collection.json) collections with their matching local environments. The Admin export includes booking/refund/notification/upload endpoints. Prices now use slot times and null-dated defaults; bookings select decoration/meals independently. [Updated payloads and rules](../independent-booking-options.md).
+
+Migration **022** adds venue cancellation settings, an optional user booking-cancellation request, slot details in booking lists/calendars and confirmation timestamps. Calendar counts omit Pending/Hold and include Confirmed (a subset of Accepted). Reimport the User, Owner, Admin and Booking collections. Cancellation requires `run_booking_cancellation=true`. See [rules and payloads](../booking-cancellation-api.md) and [cURL examples](EventMitra.Cancellation.curl.txt).
+
 Migration **021** adds basic profile GET/PUT/DELETE and booking calendars for users/owners, and enables editing all own bank details through the existing PUT account routes. Reimport both updated collections/environments. Fill `calendar_month`, `calendar_date` and `calendar_day` for the new calendar folders. Soft-delete examples are disabled until `run_soft_delete_profile=true`. Profile responses report `session_revoked` when a login contact/owner username changes; reauthenticate afterward. Complete [new API documentation](../self-service-api.md) and [14 standalone Postman-ready cURL examples](EventMitra.SelfService.curl.txt).
 
 ## Complete Owner collection
@@ -37,7 +43,7 @@ All request bodies show actual JSON fields. IDs and verification/access tokens a
 
 ## Complete User collection
 
-Import [EventMitra.User.postman_collection.json](EventMitra.User.postman_collection.json) and [EventMitra.User.local.postman_environment.json](EventMitra.User.local.postman_environment.json). Select **EventMitra - User Local** and keep the Postman cookie jar enabled. The User collection now includes **44 requests covering all 32 distinct user-accessible endpoints**, including shared health/upload and public venue compatibility routes. The separate Booking collection remains available for cross-role owner/admin workflows.
+Import [EventMitra.User.postman_collection.json](EventMitra.User.postman_collection.json) and [EventMitra.User.local.postman_environment.json](EventMitra.User.local.postman_environment.json). Select **EventMitra - User Local** and keep the Postman cookie jar enabled. The User collection now includes **45 requests covering all 33 distinct user-accessible endpoints**, including shared health/upload and public venue compatibility routes. The separate Booking collection remains available for cross-role owner/admin workflows.
 
 | Folder | Included APIs |
 | --- | --- |

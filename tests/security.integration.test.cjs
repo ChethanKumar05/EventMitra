@@ -144,6 +144,14 @@ test('PostgreSQL security API integration', { skip: !url && 'Set TEST_DATABASE_U
     await require('../dist/migrations/019_venue_address_migration').venueAddressMigration(upgrade);
     await require('../dist/migrations/020_default_venue_prices_migration').defaultVenuePricesMigration(upgrade);
     await require('../dist/migrations/021_self_service_profiles_migration').selfServiceProfilesMigration(upgrade);
+    await require('../dist/migrations/022_booking_cancellation_migration').bookingCancellationMigration(upgrade);
+    await require('../dist/migrations/023_independent_booking_options_migration').independentBookingOptionsMigration(upgrade);
+    await require('../dist/migrations/024_venue_meal_images_migration').venueMealImagesMigration(upgrade);
+    assert.deepEqual((await upgrade.query("SELECT venue_meals_images FROM public.venue_meals_details WHERE venue_id='legacy-venue-a'")).rows.map(row=>row.venue_meals_images),[[],[]],'Existing meal records receive empty image arrays');
+    assert.ok((await upgrade.query("SELECT accepted_at FROM public.booking WHERE booking_id='legacy-booking'")).rows[0].accepted_at);
+    const cancellationPolicy=(await upgrade.query("SELECT cancellation_within_days,is_cancellation_from_confirmed_date FROM public.venue_details WHERE venue_id='legacy-venue-a'")).rows[0];
+    assert.equal(cancellationPolicy.cancellation_within_days,null);
+    assert.equal(cancellationPolicy.is_cancellation_from_confirmed_date,false);
     assert.equal((await upgrade.query("SELECT deleted_at FROM public.owner WHERE owner_id='old-owner'")).rows[0].deleted_at,null);
     await upgrade.query("UPDATE public.owner SET status='deleted' WHERE owner_id='old-owner-2'");
     assert.ok((await upgrade.query("SELECT deleted_at FROM public.owner WHERE owner_id='old-owner-2'")).rows[0].deleted_at,'Soft-deletion auditing also applies to admin/direct SQL status updates');

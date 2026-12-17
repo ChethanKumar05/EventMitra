@@ -8,7 +8,8 @@ import { paise, rupees, bookingTaxBps, paymentWindowMinutes } from '../utils/boo
 import { assertBookingActor, bookingTransaction } from './bookingAuthorizationService';
 import { enqueueBookingNotifications } from './notificationService';
 import { securityTransaction } from './securityService';
-import { effectivePricePredicate } from './venuePricingService';
+import { effectivePricePredicate,priceJson,bookingTimeZone } from './venuePricingService';
+import { bookingSlotJson,bookingOptionsColumns } from './bookingProjectionService';
 
 export async function bookingRequestLimit(actor: BookingActor, purpose: string, max: number): Promise<void> {
   const result = await pool.query(`INSERT INTO public.booking_request_limits(attempt_key,attempts) VALUES($1,1) ON CONFLICT(attempt_key) DO UPDATE SET
@@ -26,30 +27,29 @@ export async function expireUnpaidBookings(client: PoolClient, venueId?: string)
 async function quoteInTransaction(client: PoolClient, input: BookingInput) {
   const candidate = (await client.query(`SELECT p.venue_id,v.owner_id FROM public.venue_price_details p JOIN public.venue_details v USING(venue_id) WHERE venue_price_id=$1`, [input.venue_price_id])).rows[0];
   if (!candidate) httpError(404,'Venue price not found');
+  if(input.venue_id&&input.venue_id!==candidate.venue_id)httpError(409,'Selected price must belong to venue_id');
   const owner = (await client.query('SELECT status FROM public.owner WHERE owner_id=$1 FOR SHARE', [candidate.owner_id])).rows[0];
   const venue = (await client.query('SELECT * FROM public.venue_details WHERE venue_id=$1 FOR UPDATE', [candidate.venue_id])).rows[0];
   if (!venue || venue.owner_id!==candidate.owner_id || !venue.is_active || venue.status!=='Active' || !owner || !['pending','verified'].includes(owner.status)) httpError(409,'Venue is not available for booking');
   await expireUnpaidBookings(client,venue.venue_id);
-  const config = (await client.query(`SELECT to_jsonb(p) AS price,to_jsonb(s) AS slot,to_jsonb(d) AS decoration,to_jsonb(m) AS meals
+  const config = (await client.query(`SELECT ${priceJson('p')} AS price,to_jsonb(s) AS slot,to_jsonb(d) AS decoration,to_jsonb(m) AS meals
     FROM public.venue_price_details p JOIN public.venue_type_slots s ON s.venue_type_slot_id=p.venue_type_slot_id AND s.venue_id=p.venue_id
-    LEFT JOIN public.venue_decoration_details d ON d.venue_decoration_id=p.venue_decoration_id AND d.venue_id=p.venue_id
-    LEFT JOIN public.venue_meals_details m ON m.venue_meals_id=p.venue_meals_id AND m.venue_id=p.venue_id
-    WHERE p.venue_id=$2 AND (p.venue_price_id=$1 OR (p.is_default AND p.venue_type_slot_id=(
-      SELECT venue_type_slot_id FROM public.venue_price_details WHERE venue_price_id=$1 AND venue_id=$2)))
-      AND ${effectivePricePredicate('p','$3')}`, [input.venue_price_id,venue.venue_id,input.booking_date])).rows[0];
+    LEFT JOIN public.venue_decoration_details d ON d.venue_decoration_id=coalesce($4::varchar,p.venue_decoration_id) AND d.venue_id=p.venue_id
+    LEFT JOIN public.venue_meals_details m ON m.venue_meals_id=coalesce($5::varchar,p.venue_meals_id) AND m.venue_id=p.venue_id
+    WHERE p.venue_id=$2 AND p.venue_type_slot_id=(
+      SELECT venue_type_slot_id FROM public.venue_price_details WHERE venue_price_id=$1 AND venue_id=$2)
+      AND ${effectivePricePredicate('p','$3')} ORDER BY p.is_default,p.venue_price_id LIMIT 1`, [input.venue_price_id,venue.venue_id,input.booking_date,input.venue_decoration_id??null,input.venue_meals_id??null])).rows[0];
   if (!config) httpError(409,'Selected price is unavailable for this date. Select a date-specific price or configure a default for this slot.');
   if (!config.slot.is_active) httpError(409,'An active venue slot is required');
   const { price,slot } = config;
   if (venue.venue_hall_capacity!=null && input.guest_count>venue.venue_hall_capacity) httpError(400,'guest_count exceeds venue hall capacity');
-  for (const [include,key,prefix] of [[input.include_decoration,'decoration','venue_decoration'],[input.include_meals,'meals','venue_meals']] as const) {
+  for (const [include,key] of [[input.include_decoration,'decoration'],[input.include_meals,'meals']] as const) {
     if (!include) continue;
-    if (!config[key]) httpError(409,`Selected price has no ${key} package`);
-    if ((price[`${prefix}_from_date`] && input.booking_date<price[`${prefix}_from_date`]) || (price[`${prefix}_to_date`] && input.booking_date>price[`${prefix}_to_date`])) httpError(409,`${key} package is not available on this date`);
+    if (!config[key]) httpError(409,`Select a ${key} ID belonging to this venue`);
   }
-  const timezone = process.env.BOOKING_TIME_ZONE ?? 'Asia/Kolkata';
-  try { new Intl.DateTimeFormat('en',{timeZone:timezone}); } catch { httpError(503,'Invalid BOOKING_TIME_ZONE configuration'); }
+  const timezone = bookingTimeZone();
   const window = (await client.query(`SELECT ($1::date+$2::time) AT TIME ZONE $4 AS booking_from,
-    (($1::date+CASE WHEN $3::time<=$2::time THEN 1 ELSE 0 END)+$3::time) AT TIME ZONE $4 AS booking_to`, [input.booking_date,price.venue_from_time,price.venue_to_time,timezone])).rows[0];
+    (($1::date+CASE WHEN $3::time<=$2::time THEN 1 ELSE 0 END)+$3::time) AT TIME ZONE $4 AS booking_to`, [input.booking_date,slot.from_time,slot.to_time,timezone])).rows[0];
   if (window.booking_from.getTime()<=Date.now()) httpError(400,'Booking must start in the future');
   if ((await client.query(`SELECT 1 FROM public.booking WHERE venue_id=$1 AND booking_status='Accepted' AND tstzrange(booking_from,booking_to,'[)')&&tstzrange($2,$3,'[)') LIMIT 1`, [venue.venue_id,window.booking_from,window.booking_to])).rowCount) httpError(409,'Venue is already reserved for this time period');
   const venueAmount = paise(price.venue_price), decorationAmount = input.include_decoration ? paise(config.decoration.venue_decoration_price) : 0n,
@@ -63,8 +63,10 @@ async function quoteInTransaction(client: PoolClient, input: BookingInput) {
   const amounts = { venue_amount:rupees(venueAmount),decoration_amount:rupees(decorationAmount),meals_amount:rupees(mealsAmount),tax_amount:rupees(tax),discount_amount:'0.00',total_amount:rupees(total),advance_amount:rupees(advance),balance_amount:rupees(total-advance),tax_rate_bps:taxBps };
   const priceSource=price.is_default?'default':'date_specific';
   return { venue_id:venue.venue_id,owner_id:venue.owner_id,venue_price_id:price.venue_price_id,requested_venue_price_id:input.venue_price_id,venue_type_slot_id:slot.venue_type_slot_id,is_default:price.is_default,price_source:priceSource,
+    venue_decoration_id:input.include_decoration?config.decoration.venue_decoration_id:null,venue_meals_id:input.include_meals?config.meals.venue_meals_id:null,
     booking_date:input.booking_date,booking_from:window.booking_from.toISOString(),booking_to:window.booking_to.toISOString(),guest_count:input.guest_count,currency:'INR',...amounts,
-    price_snapshot:{ venue_name:venue.venue_name,price,slot,price_source:priceSource,requested_venue_price_id:input.venue_price_id,decoration:input.include_decoration?config.decoration:null,meals:input.include_meals?config.meals:null,guest_count:input.guest_count,time_zone:timezone,...amounts } };
+    price_snapshot:{ venue_name:venue.venue_name,price,slot,price_source:priceSource,requested_venue_price_id:input.venue_price_id,decoration:input.include_decoration?config.decoration:null,meals:input.include_meals?config.meals:null,guest_count:input.guest_count,time_zone:timezone,...amounts,
+      cancellation_rules:{is_cancellation_availble:venue.is_cancellation_availble,cancellation_within_days:venue.cancellation_within_days,is_cancellation_from_confirmed_date:venue.is_cancellation_from_confirmed_date} } };
 }
 
 export async function quoteBooking(actor: BookingActor, input: BookingInput) {
@@ -98,6 +100,8 @@ export async function bookingRecord(db: Pick<PoolClient,'query'>,actor: BookingA
   const scope=actor.type==='user'?' AND b.user_id=$2':actor.type==='owner'?' AND b.owner_id=$2':'';
   const row=(await db.query(`SELECT (to_jsonb(b)-'request_hash'-'idempotency_key')||jsonb_build_object(
     'venue_name',v.venue_name,'is_confirmed',(b.booking_status='Accepted' AND b.payment_state IN ('paid','not_required')),
+    'slot_details',${bookingSlotJson()},'venue_decoration_id',b.price_snapshot->'decoration'->>'venue_decoration_id',
+    'venue_meals_id',b.price_snapshot->'meals'->>'venue_meals_id','decoration_details',b.price_snapshot->'decoration','meals_details',b.price_snapshot->'meals',
     'booking_price_details',(SELECT to_jsonb(p) FROM public.booking_price_details p WHERE p.booking_id=b.booking_id),
     'booking_payment_details',coalesce((SELECT jsonb_agg(jsonb_build_object('booking_payment_id',p.booking_payment_id,'payment_amount',p.payment_amount,'booking_payment_status',p.booking_payment_status,'currency',p.currency,'razorpay_order_id',p.razorpay_order_id,'razorpay_payment_id',p.razorpay_payment_id,'order_state',p.order_state,'captured_at',p.captured_at) ORDER BY p.created_at,p.booking_payment_id) FROM public.booking_payment_details p WHERE p.booking_id=b.booking_id),'[]'::jsonb),
     'refund_reviews',coalesce((SELECT jsonb_agg(jsonb_build_object('refund_review_id',r.refund_review_id,'status',r.status,'amount',r.amount,'reason',r.reason,'admin_reason',r.admin_reason,'razorpay_refund_id',r.razorpay_refund_id)) FROM public.booking_refund_reviews r WHERE r.booking_id=b.booking_id),'[]'::jsonb)) AS record
@@ -116,7 +120,9 @@ export async function listBookings(actor: BookingActor,query:BookingListQuery) {
   for(const key of ['booking_status','payment_state','venue_id','owner_id','user_id'] as const)if(query[key]!==undefined)clauses.push(`b.${key}=${bind(query[key])}`);
   if(query.search){const search=bind(query.search);clauses.push(`(strpos(lower(b.booking_code),lower(${search}))>0 OR strpos(lower(v.venue_name),lower(${search}))>0)`);}
   values.push(query.limit,(query.page-1)*query.limit);
-  const result=(await pool.query(`WITH matching AS (SELECT b.booking_id,b.booking_code,b.user_id,b.owner_id,b.venue_id,v.venue_name,b.booking_date,b.booking_from,b.booking_to,b.guest_count,b.booking_status,b.payment_state,b.is_advance_paid,b.advance_amount,b.payment_expires_at,b.created_at,p.total_amount
+  const result=(await pool.query(`WITH matching AS (SELECT b.booking_id,b.booking_code,b.user_id,b.owner_id,b.venue_id,v.venue_name,b.booking_date,b.booking_from,b.booking_to,b.guest_count,b.booking_status,b.payment_state,b.is_advance_paid,b.advance_amount,b.payment_expires_at,b.created_at,p.total_amount,
+    b.confirmed_at,b.accepted_at,b.paid_at,b.cancelled_at,b.venue_price_id,b.venue_type_slot_id,${bookingSlotJson()} AS slot_details,${bookingOptionsColumns()},
+    (b.booking_status='Accepted' AND b.payment_state IN ('paid','not_required')) AS is_confirmed
     FROM public.booking b JOIN public.venue_details v USING(venue_id) LEFT JOIN public.booking_price_details p USING(booking_id) ${clauses.length?'WHERE '+clauses.join(' AND '):''}),
     page_items AS (SELECT * FROM matching ORDER BY created_at DESC,booking_id DESC LIMIT $${values.length-1} OFFSET $${values.length})
     SELECT (SELECT count(*)::int FROM matching) AS total,coalesce((SELECT json_agg(page_items ORDER BY created_at DESC,booking_id DESC) FROM page_items),'[]'::json) AS items`,values)).rows[0];
@@ -151,6 +157,30 @@ export async function queueRefundReview(client: PoolClient,booking: Record<strin
     VALUES($1,$2,$3,$4,$5) ON CONFLICT(booking_payment_id) DO NOTHING`,[generateId(),booking.booking_id,payment.booking_payment_id,payment.payment_amount,reason]);
   await client.query("UPDATE public.booking SET payment_state='refund_review',updated_at=now() WHERE booking_id=$1",[booking.booking_id]);
   await enqueueBookingNotifications(client,booking,'refund_review','The payment needs admin refund review. No automatic refund has been initiated.');
+}
+
+export async function cancelBooking(actor:BookingActor,id:string,reason:string){
+  if(actor.type!=='user')httpError(403,'User authentication required');
+  return bookingTransaction(async client=>{
+    await assertBookingActor(actor,client,'read',true);
+    const booking=(await client.query('SELECT * FROM public.booking WHERE booking_id=$1 AND user_id=$2 FOR UPDATE',[id,actor.id])).rows[0];
+    if(!booking)httpError(404,'Booking not found');
+    if(booking.booking_status==='Cancelled')return bookingRecord(client,actor,id);
+    if(!['Requested','Accepted'].includes(booking.booking_status))httpError(409,'Only requested or accepted bookings can be cancelled');
+    if(booking.booking_status==='Accepted'){
+      const policy=booking.price_snapshot.cancellation_rules;
+      if(!policy?.is_cancellation_availble || !Number.isInteger(policy.cancellation_within_days) || policy.cancellation_within_days<1)httpError(409,'Cancellation is not enabled for this booking');
+      const anchor=policy.is_cancellation_from_confirmed_date?booking.accepted_at:(booking.paid_at??(booking.payment_state==='not_required'?booking.accepted_at:null));
+      if(!anchor)httpError(409,'Cancellation is available after payment under this policy');
+      const deadline=Math.min(booking.booking_from.getTime(),anchor.getTime()+policy.cancellation_within_days*86400000);
+      if(Date.now()>=deadline)httpError(409,'The cancellation window has expired');
+    }
+    const cancelled=(await client.query("UPDATE public.booking SET booking_status='Cancelled',reason=$2,payment_expires_at=NULL,updated_at=now() WHERE booking_id=$1 RETURNING *",[id,reason])).rows[0];
+    const paid=(await client.query("SELECT * FROM public.booking_payment_details WHERE booking_id=$1 AND booking_payment_status='Completed'",[id])).rows;
+    for(const payment of paid)await queueRefundReview(client,cancelled,payment,reason);
+    await enqueueBookingNotifications(client,cancelled,'cancelled',`The user cancelled this booking. ${reason}`);
+    return bookingRecord(client,actor,id);
+  });
 }
 
 export async function decideBooking(actor: BookingActor,id: string,decision:'accept'|'reject',reason?:string) {

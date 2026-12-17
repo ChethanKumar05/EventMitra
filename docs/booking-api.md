@@ -1,5 +1,9 @@
 # Venue discovery, booking, advances and notifications
 
+Migration 023: [independent package selection, slot-based price times, availability-aware date search and cancellation anchors](independent-booking-options.md).
+
+Migration 022 adds [venue cancellation windows, user cancellation, selected-slot details and confirmation timestamps](booking-cancellation-api.md), with request bodies and cURLs.
+
 Apply new migrations **016 and 017** with `npm run migrate`. Previously applied migrations are unchanged. Start the API with `npm run dev` and, in a second terminal, run `npm run booking:worker`. The worker delivers notifications, expires unpaid reservations, reconciles Razorpay orders/payments and processes approved refunds. For a single pass use `npm run booking:worker -- --once`.
 
 Import [Booking collection](postman/EventMitra.Booking.postman_collection.json) and [Booking environment](postman/EventMitra.Booking.local.postman_environment.json). This collection uses separate user, owner and admin session cookies. Fill your own credentials and existing venue/price IDs; no default accounts or payment secrets are supplied. Run folders individually. The payment callback and refund folders require deliberate action as described below.
@@ -63,7 +67,10 @@ List responses use `data.items`, `total`, `page`, `limit`, `totalPages`, `hasNex
 
 ```json
 {
-  "venue_price_id": "01M6WRQE0YM3TDXF5HSMPMYJ3Q",
+  "venue_id": "{{venue_id}}",
+  "venue_price_id": "{{venue_price_id}}",
+  "venue_decoration_id": "{{venue_decoration_id}}",
+  "venue_meals_id": "{{venue_meals_id}}",
   "booking_date": "2027-02-20",
   "guest_count": 100,
   "include_decoration": true,
@@ -72,13 +79,13 @@ List responses use `data.items`, `total`, `page`, `limit`, `totalPages`, `hasNex
 }
 ```
 
-Replace the sample ID/date. The first three fields are required. Package booleans default to false. `contact_email` is optional when the user profile has an email; otherwise creation requires it so the user can receive booking email. Amounts, user ID, owner ID and status are calculated or assigned on the server and cannot be supplied.
+Replace the sample ID/date. venue_price_id, booking_date and guest_count are required. Optional selected package IDs imply inclusion; omit/null them to deselect. Legacy include booleans remain supported. `contact_email` is optional when the user profile has an email; otherwise creation requires it so the user can receive booking email. Amounts, user ID, owner ID and status are calculated or assigned on the server and cannot be supplied.
 
 Creation also requires a header, for example `Idempotency-Key: 847a9ab7-8686-493f-a45e-00118031e8ed` (16–100 letters, digits, underscores or hyphens). Keep the same key and body when retrying: first creation returns 201; replay returns 200 with the same booking. Reusing a key for a different body returns 409. Generate a new key for each new intended booking.
 
 The price snapshot is fixed at creation. Venue amount is flat; decoration amount is flat when included; meals amount is per-plate price multiplied by guest count. Advance is venue advance + selected decoration advance + selected flat meals advance, capped at the meals total. `BOOKING_TAX_BPS` explicitly configures tax in basis points (default 0); tax applies proportionally to total and advance. For example, 1000 means 10%. Amounts are calculated in integer paise. Quotes use rupee decimal strings; persisted JSON detail fields may be numeric rupee values. Razorpay order amounts are integer paise. Remaining balance is recorded; balance collection is outside these advance APIs.
 
-Dates use `BOOKING_TIME_ZONE` (default Asia/Kolkata) and the selected price's start/end times. An end time at or before the start time ends on the following day. Venue capacity and package date ranges are checked. A quote does not reserve inventory or freeze prices; creation recalculates and acceptance may still conflict with another booking.
+Dates use `BOOKING_TIME_ZONE` (default Asia/Kolkata) and the selected slot's start/end times. An end time at or before the start time ends on the following day. Venue capacity, selected package ownership and reservation availability are checked. A quote does not reserve inventory or freeze prices; creation recalculates and acceptance may still conflict with another booking.
 
 ## Booking reads and owner decisions
 

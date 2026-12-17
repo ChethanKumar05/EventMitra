@@ -36,7 +36,7 @@ test('Owner-scoped venue configuration and admin venue management', {
   const own = (path = '', method = 'GET', body, cookie = cookieA) => request('/api/owner/venues' + path, method, body, cookie);
   const manage = (path = '', method = 'GET', body, cookie = admin) => request('/api/admin/venues' + path, method, body, cookie);
   const adminApi = (path, method = 'GET', body) => request('/api/admin/' + path, method, body, admin);
-  const sample = { venue_name: 'Garden %_ Hall', venue_address:'12 Main Road, Central, Bengaluru 560001', venue_hall_capacity: 250, venue_dining_capacity: 100, venue_available_rooms_count: 4, venue_images: ['/uploads/hall.jpg'], venue_documents: ['/uploads/private-proof.pdf'], pin_code: '560001', state: 'Karnataka', city: 'Bengaluru', area: 'Central', lat: 0, long: 0, venue_number: '+919876400001', venue_alternative_number: null, venue_website_url: 'https://example.test/hall', email: 'HALL@EXAMPLE.TEST', venue_parking_capacity: 20, venue_length: '100.50', venue_width: 50, venue_height: 10, refund_policy: ['Refund terms'], cancellation_policy: ['Cancellation terms'], description: 'Sample venue', is_active: true, is_cancellation_availble: true, venue_year_established: 2020 };
+  const sample = { venue_name: 'Garden %_ Hall', venue_address:'12 Main Road, Central, Bengaluru 560001', venue_hall_capacity: 250, venue_dining_capacity: 100, venue_available_rooms_count: 4, venue_images: ['/uploads/hall.jpg'], venue_documents: ['/uploads/private-proof.pdf'], pin_code: '560001', state: 'Karnataka', city: 'Bengaluru', area: 'Central', lat: 0, long: 0, venue_number: '+919876400001', venue_alternative_number: null, venue_website_url: 'https://example.test/hall', email: 'HALL@EXAMPLE.TEST', venue_parking_capacity: 20, venue_length: '100.50', venue_width: 50, venue_height: 10, refund_policy: ['Refund terms'], cancellation_policy: ['Cancellation terms'], description: 'Sample venue', is_active: true, is_cancellation_availble: true, cancellation_within_days: 7, is_cancellation_from_confirmed_date: false, venue_year_established: 2020 };
   let venueA, venueB, slotA, slotB, decorationA, decorationB, mealA, mealB, priceA;
   const dropdownParts = ['type-slots', 'decorations', 'meals'];
 
@@ -104,22 +104,30 @@ test('Owner-scoped venue configuration and admin venue management', {
     assert.equal((await own(`/${venueA}/decorations`, 'POST', { venue_decoration_id: decorationA, venue_decoration_price: 50 })).status, 400, 'Compare partial update with saved advance');
     assert.equal((await own(`/${venueA}/decorations`, 'POST', { venue_decoration_name: 'Invalid', venue_decoration_price: 1.005 })).status, 400);
     assert.equal((await own(`/${venueA}/decorations`, 'POST', { venue_decoration_id: decorationB, venue_decoration_price: '10.25' })).status, 200);
-    const veg = await own(`/${venueA}/meals`, 'POST', { is_veg: true, meal_deatails: ['Rice', 'Curry'], per_plate_price: '250.50', meals_advance_price: '1000' }); assert.equal(veg.status, 201); mealA = veg.data.venue_meals_id;
+    const veg = await own(`/${venueA}/meals`, 'POST', { is_veg: true, meal_deatails: ['Rice', 'Curry'], venue_meals_images:['/uploads/veg-meal.jpg'], per_plate_price: '250.50', meals_advance_price: '1000' }); assert.equal(veg.status, 201); mealA = veg.data.venue_meals_id;
+    assert.deepEqual(veg.data.venue_meals_images,['/uploads/veg-meal.jpg']);
     const nonVeg = await own(`/${venueA}/meals`, 'POST', { is_non_veg: true, per_plate_price: 400 }); assert.equal(nonVeg.status, 201); mealB = nonVeg.data.venue_meals_id;
+    assert.deepEqual(nonVeg.data.venue_meals_images,[]);
+    for(const images of [null,'/meal.jpg',[123],[''],Array(101).fill('/meal.jpg'),['x'.repeat(2049)]])assert.equal((await own(`/${venueA}/meals`,'POST',{venue_meals_id:mealA,venue_meals_images:images})).status,400);
+    assert.deepEqual((await own(`/${venueA}/meals`,'POST',{venue_meals_id:mealA,venue_meals_images:[]})).data.venue_meals_images,[],'An empty array clears the images');
+    assert.deepEqual((await manage(`/${venueA}/meals`,'POST',{venue_meals_id:mealA,venue_meals_images:['/uploads/updated-meal.jpg']})).data.venue_meals_images,['/uploads/updated-meal.jpg']);
     assert.equal((await own(`/${venueA}/meals`, 'POST', { is_veg: true })).status, 409);
     assert.equal((await own(`/${venueA}/meals`, 'POST', { venue_meals_id: mealA, per_plate_price: 300 })).status, 200);
+    assert.deepEqual((await own('/'+venueA)).data.venue_meals_details.find(m=>m.venue_meals_id===mealA).venue_meals_images,['/uploads/updated-meal.jpg'],'Omitting images during a partial update preserves them');
     assert.equal((await own(`/${venueA}/meals`, 'POST', { venue_meals_id: mealA, advance_return_within_date: '2027-02-30' })).status, 400);
-    const priceBody = { venue_type_slot_id: slotA, venue_from_date: '2027-01-01', venue_to_date: '2027-12-31', venue_from_time: '08:00', venue_to_time: '16:00', venue_price: '5000.50', venue_advance_price: '500', venue_decoration_id: decorationA, venue_meals_id: mealA };
+    const priceBody = { venue_type_slot_id: slotA, venue_from_date: '2027-01-01', venue_to_date: '2027-12-31', venue_price: '5000.50', venue_advance_price: '500' };
     const price = await own(`/${venueA}/prices`, 'POST', priceBody); assert.equal(price.status, 201, price.message); priceA = price.data.venue_price_id; assert.equal(price.data.venue_type_slot_id, slotA); assert.equal(price.data.venue_from_date, '2027-01-01');
-    assert.equal((await own(`/${venueA}/prices`, 'POST', { ...priceBody, venue_type_slot_id: slotB, venue_from_time: '18:00', venue_to_time: '06:00' })).status, 201, 'More than one price record allowed');
+    assert.equal((await own(`/${venueA}/prices`, 'POST', { ...priceBody, venue_type_slot_id: slotB })).status, 201, 'More than one price record allowed');
     for (const patch of [{ venue_type_slot_id: null }, { venue_to_date: '2026-12-31' }, { venue_price: 100 }, { venue_to_time: '08:00' }, { venue_decoration_from_date: '2027-01-01' }]) assert.equal((await own(`/${venueA}/prices`, 'POST', { venue_price_id: priceA, ...patch })).status, 400, JSON.stringify(patch));
     const foreignSlot = (await own(`/${venueB}/type-slots`, 'POST', { slot_name: 'Foreign', from_time: '08:00', to_time: '16:00' }, cookieB)).data.venue_type_slot_id;
     const foreignDecoration = (await own(`/${venueB}/decorations`, 'POST', { venue_decoration_name: 'Other venue flowers' }, cookieB)).data.venue_decoration_id;
     const foreignMeal = (await own(`/${venueB}/meals`, 'POST', { is_veg: true }, cookieB)).data.venue_meals_id;
-    for (const patch of [{ venue_type_slot_id: foreignSlot }, { venue_decoration_id: foreignDecoration }, { venue_meals_id: foreignMeal }]) assert.equal((await own(`/${venueA}/prices`, 'POST', { ...priceBody, ...patch })).status, 409);
+    assert.equal((await own(`/${venueA}/prices`, 'POST', { ...priceBody, venue_type_slot_id: foreignSlot })).status,409);
+    for(const patch of [{venue_decoration_id:foreignDecoration},{venue_meals_id:foreignMeal}])assert.equal((await own(`/${venueA}/prices`,'POST',{...priceBody,...patch})).status,400);
     assert.equal((await manage(`/${venueB}/prices`, 'POST', { venue_price_id: priceA, venue_price: 9000 })).status, 404);
-    assert.equal((await own(`/${venueA}/prices`, 'POST', { venue_price_id: priceA, venue_decoration_from_date: '2027-01-01', venue_decoration_to_date: '2027-01-02', venue_decoration_from_time: '08:00', venue_decoration_to_time: '16:00' })).status, 200);
-    const cleared = await own(`/${venueA}/prices`, 'POST', { venue_price_id: priceA, venue_decoration_id: null }); assert.equal(cleared.status, 200); assert.equal(cleared.data.venue_decoration_from_date, null);
+    assert.equal((await own(`/${venueA}/prices`, 'POST', { venue_price_id: priceA, venue_decoration_from_date: '2027-01-01', venue_decoration_to_date: '2027-01-02', venue_decoration_from_time: '08:00', venue_decoration_to_time: '16:00' })).status, 400);
+    assert.equal((await own(`/${venueA}/prices`, 'POST', { venue_price_id: priceA, venue_decoration_id: null })).status,400);
+    await pool.query('UPDATE public.venue_price_details SET venue_meals_id=$1 WHERE venue_price_id=$2',[mealA,priceA]); // Preserve foreign-key coverage for legacy links.
     const full = await own('/' + venueA); assert.equal(full.data.venue_type_slots.length, 2); assert.equal(full.data.venue_decoration_details.length, 2); assert.equal(full.data.venue_meals_details.length, 2); assert.equal(full.data.venue_price_details.length, 2); assert.equal(full.data.venue_aminites.is_ac_available, true); assert.equal(full.data.venue_aminites.is_chairs_available, true);
     for(const read of [own,manage]){
       const list=await read('?venue_id='+venueA+'&page=1&limit=1');assert.equal(list.status,200);assert.equal(list.data.total,1);assert.equal(list.data.items.length,1);
@@ -148,6 +156,7 @@ test('Owner-scoped venue configuration and admin venue management', {
     assert.deepEqual(new Set(meals.data.map(row => row.value)), new Set([mealA, mealB]));
     const veg = meals.data.find(row => row.value === mealA), nonVeg = meals.data.find(row => row.value === mealB);
     assert.equal(veg.venue_meals_id, mealA); assert.equal(veg.label, 'Vegetarian'); assert.equal(veg.is_veg, true); assert.equal(veg.per_plate_price, 300); assert.deepEqual(veg.meal_deatails, ['Rice', 'Curry']);
+    assert.deepEqual(veg.venue_meals_images,['/uploads/updated-meal.jpg']);
     assert.equal(nonVeg.label, 'Non-vegetarian'); assert.equal(nonVeg.is_non_veg, true);
     for (const part of dropdownParts) {
       const ownerResult = await own(`/${venueA}/${part}/dropdown`), adminResult = await manage(`/${venueA}/${part}/dropdown`);
@@ -196,7 +205,7 @@ test('Owner-scoped venue configuration and admin venue management', {
         ['type-slots', 'venue_type_slots', 'venue_type_slot_id', { slot_name: 'Evening', from_time: '18:00', to_time: '06:00', description: 'Overnight events', is_active: true }, { slot_name: 'Morning', from_time: '08:00', to_time: '16:00', description: 'Morning events', is_active: true }],
         ['decorations', 'venue_decoration_details', 'venue_decoration_id', { venue_decoration_name: 'Evening flowers', venue_decoration_price: '1000.00' }, { venue_decoration_name: 'Morning flowers' }],
         ['meals', 'venue_meals_details', 'venue_meals_id', { is_veg: true, per_plate_price: '200.00' }, { per_plate_price: '250.00' }],
-        ['prices', 'venue_price_details', 'venue_price_id', { venue_from_date: '2027-01-01', venue_to_date: '2027-12-31', venue_from_time: '08:00', venue_to_time: '16:00', venue_price: '5000.00' }, { venue_price: '6000.00' }],
+        ['prices', 'venue_price_details', 'venue_price_id', { venue_from_date: '2027-01-01', venue_to_date: '2027-12-31', venue_price: '5000.00' }, { venue_price: '6000.00' }],
       ];
       for (const [path, table, idField, body, patch] of cases) {
         const created = await save(`/${venueId}/${path}`, 'POST', { [idField]: null, ...body, ...(path === 'prices' ? { venue_type_slot_id: ids['type-slots'] } : {}) });
@@ -256,7 +265,7 @@ test('Owner-scoped venue configuration and admin venue management', {
       ['type-slots', { venue_type_slot_id: null, slot_name: 'Create-only null slot', from_time: '08:00', to_time: '16:00' }],
       ['decorations', { venue_decoration_id: null, venue_decoration_name: 'Create-only null decoration' }],
       ['meals', { venue_meals_id: null, is_veg: true }],
-      ['prices', { venue_price_id: null, venue_from_date: '2027-01-01', venue_to_date: '2027-12-31', venue_from_time: '08:00', venue_to_time: '16:00', venue_price: '5000.00' }],
+      ['prices', { venue_price_id: null, venue_from_date: '2027-01-01', venue_to_date: '2027-12-31', venue_price: '5000.00' }],
     ];
     let delegatedSlot;
     for (const [path, body] of nullInserts) {
@@ -271,7 +280,7 @@ test('Owner-scoped venue configuration and admin venue management', {
       ['meals', { venue_meals_id: mealA, per_plate_price: 400 }],
       ['prices', { venue_price_id: priceA, venue_price: '6500.00' }],
     ];
-    const defaultBody={...nullInserts.find(([path])=>path==='prices')[1],is_default:true};
+    const defaultBody={...nullInserts.find(([path])=>path==='prices')[1],venue_from_date:null,venue_to_date:null,is_default:true};
     const createDefault=await manage(`/${delegatedVenue}/prices`,'POST',defaultBody,delegated);assert.equal(createDefault.status,201,'Create-only admin may add the first default');
     assert.equal((await manage(`/${delegatedVenue}/prices`,'POST',defaultBody,delegated)).status,403,'Replacing a default also requires Edit permission');
     assert.equal((await manage('/'+delegatedVenue)).data.venue_price_details.find(row=>row.is_default).venue_price_id,createDefault.data.venue_price_id,'Denied replacement preserves the original default');
@@ -290,8 +299,8 @@ test('Owner-scoped venue configuration and admin venue management', {
     const id=(await own('','POST',{venue_name:'Default configuration test'})).data.venue_id;
     const slot=(await own(`/${id}/type-slots`,'POST',{slot_name:'Day',from_time:'08:00',to_time:'16:00'})).data.venue_type_slot_id;
     const otherSlot=(await own(`/${id}/type-slots`,'POST',{slot_name:'Night',from_time:'18:00',to_time:'06:00'})).data.venue_type_slot_id;
-    const input={venue_type_slot_id:slot,venue_from_date:'2027-01-01',venue_to_date:'2027-01-02',venue_from_time:'08:00',venue_to_time:'16:00',venue_price:1000,venue_advance_price:100};
-    const first=await own(`/${id}/prices`,'POST',input),second=await own(`/${id}/prices`,'POST',input);
+    const input={venue_type_slot_id:slot,venue_from_date:'2027-01-01',venue_to_date:'2027-01-02',venue_price:1000,venue_advance_price:100};
+    const first=await own(`/${id}/prices`,'POST',input),second=await own(`/${id}/prices`,'POST',{...input,venue_from_date:'2027-01-03',venue_to_date:'2027-01-04'});
     assert.equal(first.status,201);assert.equal(first.data.is_default,false);assert.equal(second.data.is_default,false);
     const save=(price,flag,call=own)=>call(`/${id}/prices`,'POST',{venue_price_id:price,is_default:flag});
     assert.equal((await save(first.data.venue_price_id,true)).data.is_default,true);
@@ -299,13 +308,13 @@ test('Owner-scoped venue configuration and admin venue management', {
     let detail=(await own('/'+id)).data;
     assert.equal(detail.venue_price_details.find(row=>row.venue_price_id===first.data.venue_price_id).is_default,false);
     assert.equal(detail.venue_price_details.filter(row=>row.is_default).length,1);
-    const night=await manage(`/${id}/prices`,'POST',{...input,venue_type_slot_id:otherSlot,venue_from_time:'18:00',venue_to_time:'06:00',is_default:true});assert.equal(night.status,201);
+    const night=await manage(`/${id}/prices`,'POST',{...input,venue_type_slot_id:otherSlot,venue_from_date:null,venue_to_date:null,is_default:true});assert.equal(night.status,201);
     assert.equal((await own('/'+id)).data.venue_price_details.filter(row=>row.is_default).length,2,'Each slot can have its own fallback');
     const races=await Promise.all([first,second].map(row=>save(row.data.venue_price_id,true)));assert.deepEqual(races.map(row=>row.status),[200,200]);
     detail=(await own('/'+id)).data;
     const dayPrices=detail.venue_price_details.filter(row=>row.venue_type_slot_id===slot),winner=dayPrices.find(row=>row.is_default),loser=dayPrices.find(row=>!row.is_default);
     assert.equal(dayPrices.filter(row=>row.is_default).length,1,'Concurrent replacements cannot leave two defaults');
-    await assert.rejects(pool.query('UPDATE public.venue_price_details SET is_default=true WHERE venue_price_id=$1',[loser.venue_price_id]),error=>error.code==='23505','Database uniqueness also protects direct SQL writes');
+    await assert.rejects(pool.query('UPDATE public.venue_price_details SET is_default=true,is_active=true WHERE venue_price_id=$1',[loser.venue_price_id]),error=>error.code==='23505','Database uniqueness also protects direct SQL writes');
     assert.equal((await own(`/${id}/prices`,'POST',{venue_price_id:winner.venue_price_id,venue_price:1100})).data.is_default,true,'Omission on partial update preserves the flag');
     for(const flag of ['true',1,null])assert.equal((await save(winner.venue_price_id,flag)).status,400);
     assert.equal((await own(`/${id}/prices`,'POST',{venue_price_id:winner.venue_price_id,is_default:false},cookieB)).status,404);
@@ -313,6 +322,22 @@ test('Owner-scoped venue configuration and admin venue management', {
     detail=(await own('/'+id)).data;assert.equal(detail.venue_price_details.find(row=>row.venue_price_id===night.data.venue_price_id).is_default,false,'Moving a default also replaces the destination slot default');
     const list=(await own('?venue_id='+id)).data.items[0];assert.equal(list.venue_price_details.find(row=>row.venue_price_id===winner.venue_price_id).is_default,true);
     assert.equal((await save(winner.venue_price_id,false)).data.is_default,false);
+  });
+
+  await t.test('Dated price ranges cannot overlap; null-dated defaults and independent slots are supported',async()=>{
+    const venue=(await own('','POST',{venue_name:'Price overlap test'})).data.venue_id;
+    const slots=[];for(const name of ['Morning','Evening'])slots.push((await own(`/${venue}/type-slots`,'POST',{slot_name:name,from_time:'08:00',to_time:'16:00'})).data.venue_type_slot_id);
+    const body={venue_type_slot_id:slots[0],venue_from_date:'2028-01-01',venue_to_date:'2028-01-10',venue_price:1000};
+    const first=await own(`/${venue}/prices`,'POST',body);assert.equal(first.status,201);assert.equal(first.data.venue_from_time,undefined);assert.equal(first.data.venue_meals_id,undefined);
+    for(const save of [own,manage])assert.equal((await save(`/${venue}/prices`,'POST',{...body,venue_from_date:'2028-01-10',venue_to_date:'2028-01-20'})).status,409,'Inclusive dates cannot share an endpoint');
+    assert.equal((await own(`/${venue}/prices`,'POST',{...body,venue_type_slot_id:slots[1]})).status,201,'Different slots have separate date schedules');
+    const next=await own(`/${venue}/prices`,'POST',{...body,venue_from_date:'2028-01-11',venue_to_date:'2028-01-20'});assert.equal(next.status,201);
+    assert.equal((await manage(`/${venue}/prices`,'POST',{venue_price_id:next.data.venue_price_id,venue_from_date:'2028-01-09'})).status,409);
+    assert.equal((await own(`/${venue}/prices`,'POST',{...body,is_default:true})).status,400,'Explicit dates are invalid for a default');
+    const fallback=await own(`/${venue}/prices`,'POST',{...body,is_default:true,venue_from_date:null,venue_to_date:null});assert.equal(fallback.status,201);assert.equal(fallback.data.venue_from_date,null);assert.equal(fallback.data.venue_to_date,null);
+    assert.equal((await own(`/${venue}/prices`,'POST',{venue_type_slot_id:slots[0],venue_price:100,venue_from_date:null,venue_to_date:null})).status,400);
+    const race=await Promise.all([own,manage].map(save=>save(`/${venue}/prices`,'POST',{...body,venue_from_date:'2028-02-01',venue_to_date:'2028-02-10'})));assert.deepEqual(race.map(r=>r.status).sort(),[201,409]);
+    await assert.rejects(pool.query(`INSERT INTO public.venue_price_details(venue_price_id,venue_id,venue_type_slot_id,venue_from_date,venue_to_date,venue_price) VALUES($1,$2,$3,'2028-01-05','2028-01-15',100)`,[generateId(),venue,slots[0]]),error=>error.code==='23P01'&&error.constraint==='venue_price_dates_no_overlap');
   });
 
   await t.test('Admin deletion preserves venue history and child deletion respects references', async () => {

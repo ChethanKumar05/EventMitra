@@ -35,6 +35,10 @@ export function bookingController(type:NotificationRecipient) {
   return {
     list:handler(async(req,res)=>success(res,'Bookings',await service.listBookings(bookingActor(req,res,type),bookingListQuery(req.query,type==='admin')))),
     get:handler(async(req,res)=>success(res,'Booking',await service.getBooking(bookingActor(req,res,type),recordId(req.params.bookingId)))),
+    cancel:handler(async(req,res)=>{
+      const body=userBody(req.body,['reason']),reason=text(body.reason,'reason',2000);
+      success(res,'Booking cancelled',await service.cancelBooking(bookingActor(req,res,type),recordId(req.params.bookingId),reason));
+    }),
     quote:handler(async(req,res)=>success(res,'Server-calculated booking quote',await service.quoteBooking(bookingActor(req,res,type),bookingInput(req.body)))),
     create:handler(async(req,res)=>{
       const input=bookingInput(req.body),key=bookingIdempotencyKey(req.get('Idempotency-Key'));

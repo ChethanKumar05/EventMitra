@@ -1,0 +1,4854 @@
+{
+  "info": {
+    "name": "EventMitra - Admin API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Main-module permission flow: login as your super admin, create role, create admin with that role, create main module, assign per-admin flags, and save the matrix. Login and auth/me return effective module permissions. No submodules. Codes are generated. Credentials remain empty in the local environment. Permission POST accepts an object or array and upserts existing rows. Login accepts email or username. New admins require admin_username. Names and identities are checked for duplicates. Migration 014: admin user/owner CRUD and bank account add/list/get/update are in a separate folder. Ordinary admins require user_management/owner_management module actions; super admins have access. Migration 015 venue/configuration APIs are included in a separate folder; set venue_name and admin venue_owner_id. Slots, decorations, meals and prices now use a single POST save endpoint with an optional record ID for updates. Null venue child record IDs create new rows; populated IDs update existing rows. Separate child PUT routes are removed. Three venue-scoped price dropdowns provide slot, decoration and meal options. Migration 018: owner signup requires unique user_name; owner_name may repeat. Login uses email or user_name. Verification purpose OTP creates a bearer session; password-reset proof does not. Migration 019 adds venue_address. Shared authenticated multipart upload: POST /api/uploads. Migration 020 adds is_default (false on insert), one fallback per venue/slot, and booking_date price resolution for user venue search/detail, quote and creation. Full endpoint changes: docs/default-venue-pricing.md.\n\nMigration 022 adds cancellation_within_days and is_cancellation_from_confirmed_date venue fields, POST /api/user/bookings/:bookingId/cancel, confirmation timestamps, slot details in booking lists/calendars, and Confirmed calendar counts without Pending/Hold. See docs/booking-cancellation-api.md and docs/postman/EventMitra.Cancellation.curl.txt.\n\nMigration 023: independent booking decoration/meal selection; prices use slot times; default dates are null; active date ranges cannot overlap per venue/slot; date search checks availability before pagination. Cancellation is unrestricted while Requested; after acceptance true anchors at accepted_at and false anchors at paid_at. Full payloads: docs/independent-booking-options.md.\n\nMigration 024 adds venue_meals_images to meal create/update, venue responses, meal dropdowns and new booking snapshots. Owner-created venues stay Pending and unavailable in user/public search/detail and new booking quote/create until admin approval (Active + is_active=true). Owner edits require reapproval. See docs/venue-approval-and-meal-images.md.",
+    "_postman_id": "f3b3e1f9-1e94-4da9-a11d-8050a4f2ab95"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "run_suffix",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "role_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "module_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "permission_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managed_user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managed_user_account_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managed_owner_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "managed_owner_account_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "venue_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "venue_type_slot_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "venue_evening_slot_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "venue_decoration_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "venue_meals_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "venue_nonveg_meals_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "venue_price_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "venue_evening_price_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "owner_user_name",
+      "value": ""
+    },
+    {
+      "key": "managed_owner_user_name",
+      "value": ""
+    },
+    {
+      "key": "venue_address",
+      "value": ""
+    },
+    {
+      "key": "booking_date",
+      "value": ""
+    },
+    {
+      "key": "base_url",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_fcm_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_notification_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refund_review_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_device_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Health",
+      "item": [
+        {
+          "name": "Server status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Database health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "User health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/user/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Authentication",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{admin_login}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "identifier accepts email or username. You may instead send email or username, but provide exactly one login field. Usernames contain no spaces. Set admin_login in the environment; legacy admin_email is used as a fallback."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('run_suffix',Date.now().toString());",
+                  "if (!pm.variables.get('admin_login')) pm.variables.set('admin_login',pm.variables.get('admin_email')||pm.variables.get('admin_username')||'');",
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "pm.test('Login returns module flags', function () { const data=pm.response.json().data; pm.expect(data.permissions).to.be.an('array'); if(data.permissions.length) pm.expect(data.permissions[0]).to.have.keys('module_id','module_code','module_key','module_name','all','create','read','edit','delete','view'); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Current admin and permissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Roles",
+      "item": [
+        {
+          "name": "Create role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/roles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role_type\": \"Operations {{run_suffix}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('role_id');",
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('role_id', pm.response.json().data.role_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "List roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/roles?page={{page}}&limit={{limit}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "roles"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "{{page}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "{{limit}}"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "search_column",
+                  "value": "all",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "sort_by",
+                  "value": "role_type",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "role_code",
+                  "value": "RL00001",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "role_type",
+                  "value": "Operations",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                }
+              ]
+            },
+            "description": "Column search: search + search_column (or all). Sort: sort_by + sort_order=asc|desc. All displayed columns have filters where applicable. Results include filtered totals and page navigation metadata."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get role",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/roles/{{role_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/roles/{{role_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role_type\": \"Operations updated {{run_suffix}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - Admins",
+      "item": [
+        {
+          "name": "Create admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/admins",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"admin_name\": \"Operations admin\",\n  \"admin_email\": \"operations-{{run_suffix}}@example.test\",\n  \"password\": \"{{new_admin_password}}\",\n  \"role_id\": \"{{role_id}}\",\n  \"department\": \"Finance\",\n  \"status\": \"active\",\n  \"is_super_admin\": false,\n  \"admin_username\": \"operations_{{run_suffix}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('admin_id');",
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('admin_id', pm.response.json().data.admin_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "List admins",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/admins?page={{page}}&limit={{limit}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "admins"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "{{page}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "{{limit}}"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "search_column",
+                  "value": "all",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "sort_by",
+                  "value": "admin_name",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "admin_code",
+                  "value": "ADM00001",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "admin_name",
+                  "value": "Operations admin",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "role_id",
+                  "value": "{{role_id}}",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "role_type",
+                  "value": "Operations",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "department",
+                  "value": "Finance",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "admin_phone_number",
+                  "value": "9000000001",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "admin_email",
+                  "value": "operations@example.com",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "status",
+                  "value": "active",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "is_super_admin",
+                  "value": "false",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "admin_username",
+                  "value": "operations_{{run_suffix}}",
+                  "disabled": true,
+                  "description": "Exact username; case insensitive"
+                }
+              ]
+            },
+            "description": "Column search: search + search_column (or all). Sort: sort_by + sort_order=asc|desc. All displayed columns have filters where applicable. Results include filtered totals and page navigation metadata."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get admin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/admins/{{admin_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update admin",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/admins/{{admin_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"admin_name\": \"Operations admin updated\",\n  \"department\": \"Operations\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 - Main modules",
+      "item": [
+        {
+          "name": "Create main module",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/modules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"module_name\": \"Owner Management {{run_suffix}}\",\n  \"module_key\": \"sample_owner_{{run_suffix}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('module_id');",
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('module_id', pm.response.json().data.module_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "List modules",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/modules?page={{page}}&limit={{limit}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "modules"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "{{page}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "{{limit}}"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "search_column",
+                  "value": "all",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "sort_by",
+                  "value": "module_name",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "module_code",
+                  "value": "MOD00001",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "module_key",
+                  "value": "owner_management",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "module_name",
+                  "value": "Owner Management",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                }
+              ]
+            },
+            "description": "Column search: search + search_column (or all). Sort: sort_by + sort_order=asc|desc. All displayed columns have filters where applicable. Results include filtered totals and page navigation metadata."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get module",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/modules/{{module_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update module",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/modules/{{module_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"module_name\": \"Owner Management updated {{run_suffix}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 - Per-admin module permissions",
+      "item": [
+        {
+          "name": "Upsert admin permissions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/admin-permissions",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"admin_id\": \"{{admin_id}}\",\n    \"role_id\": \"{{role_id}}\",\n    \"module_id\": \"{{module_id}}\",\n    \"all\": false,\n    \"create\": false,\n    \"read\": true,\n    \"edit\": false,\n    \"delete\": false,\n    \"view\": true\n  }\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Atomically upsert one or more permission objects. An existing admin/module row is updated for the admin current role; IDs/codes and omitted flags are retained. Missing rows are created. A single object is also accepted. No separate update endpoint."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('permission_id');",
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Permission array', function () { pm.expect(pm.response.json().data).to.be.an('array').that.is.not.empty; });",
+                  "if(pm.response.code===200) pm.collectionVariables.set('permission_id',pm.response.json().data[0].permission_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "List admin permissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/admin-permissions?page={{page}}&limit={{limit}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "admin-permissions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "{{page}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "{{limit}}"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "search_column",
+                  "value": "all",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "sort_by",
+                  "value": "module_name",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "admin_id",
+                  "value": "{{admin_id}}",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "role_id",
+                  "value": "{{role_id}}",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "module_id",
+                  "value": "{{module_id}}",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "permission_code",
+                  "value": "PER00001",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "admin_name",
+                  "value": "Operations admin",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "role_type",
+                  "value": "Operations",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "module_name",
+                  "value": "Owner Management",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "all",
+                  "value": "true",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "create",
+                  "value": "true",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "read",
+                  "value": "true",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "edit",
+                  "value": "true",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "delete",
+                  "value": "false",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "view",
+                  "value": "true",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                }
+              ]
+            },
+            "description": "Column search: search + search_column (or all). Sort: sort_by + sort_order=asc|desc. All displayed columns have filters where applicable. Results include filtered totals and page navigation metadata."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get admin permission",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/admin-permissions/{{permission_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Upsert existing admin permissions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/admin-permissions",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"role_id\": \"{{role_id}}\",\n    \"all\": false,\n    \"create\": true,\n    \"read\": true,\n    \"edit\": true,\n    \"delete\": false,\n    \"view\": true,\n    \"admin_id\": \"{{admin_id}}\",\n    \"module_id\": \"{{module_id}}\"\n  }\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Atomically upsert one or more permission objects. An existing admin/module row is updated for the admin current role; IDs/codes and omitted flags are retained. Missing rows are created. A single object is also accepted. No separate update endpoint."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Permission array', function () { pm.expect(pm.response.json().data).to.be.an('array').that.is.not.empty; });",
+                  "if(pm.response.code===200) pm.collectionVariables.set('permission_id',pm.response.json().data[0].permission_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get admin permission matrix",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/admins/{{admin_id}}/permissions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Save admin permission matrix",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/admins/{{admin_id}}/permissions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role_id\": \"{{role_id}}\",\n  \"permissions\": [\n    {\n      \"module_id\": \"{{module_id}}\",\n      \"all\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 - Cleanup and logout",
+      "item": [
+        {
+          "name": "Delete admin permission",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/admin-permissions/{{permission_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Delete module",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/modules/{{module_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Delete admin",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/admins/{{admin_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Delete role",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/roles/{{role_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 - Public venues",
+      "item": [
+        {
+          "name": "List venues",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/venues?page={{page}}&limit={{limit}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "venues"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "{{page}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "{{limit}}"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "search_column",
+                  "value": "all",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "sort_by",
+                  "value": "venue_name",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "venue_code",
+                  "value": "VEN00001",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "city",
+                  "value": "Bengaluru",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "state",
+                  "value": "Karnataka",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "area",
+                  "value": "Indiranagar",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "owner_id",
+                  "value": "REPLACE_WITH_OWNER_ID",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "min_capacity",
+                  "value": "100",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                },
+                {
+                  "key": "max_capacity",
+                  "value": "500",
+                  "disabled": true,
+                  "description": "Optional: enable in Params. Filters combine with AND."
+                }
+              ]
+            },
+            "description": "Column search: search + search_column (or all). Sort: sort_by + sort_order=asc|desc. All displayed columns have filters where applicable. Results include filtered totals and page navigation metadata."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "09 - User and owner management (admin)",
+      "description": "Apply migration 014. Fill managed_* and bank_* variables. This folder logs in again and can be run separately; skip sample DELETE requests if you need the created profiles for self-service tests.",
+      "item": [
+        {
+          "name": "Login before user and owner management",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{admin_login}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "identifier accepts email or username. You may instead send email or username, but provide exactly one login field. Usernames contain no spaces. Set admin_login in the environment; legacy admin_email is used as a fallback."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('run_suffix',Date.now().toString());",
+                  "if (!pm.variables.get('admin_login')) pm.variables.set('admin_login',pm.variables.get('admin_email')||pm.variables.get('admin_username')||'');",
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "pm.test('Login returns module flags', function () { const data=pm.response.json().data; pm.expect(data.permissions).to.be.an('array'); if(data.permissions.length) pm.expect(data.permissions[0]).to.have.keys('module_id','module_code','module_key','module_name','all','create','read','edit','delete','view'); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Manage users",
+          "description": "Create once per profile. DELETE marks only this sample profile deleted and preserves bank accounts/history. Module key user_management controls ordinary admin access.",
+          "item": [
+            {
+              "name": "Create user",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/users",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"country_code\": \"{{managed_country_code}}\",\n  \"user_phone_number\": \"{{managed_user_phone_number}}\",\n  \"user_name\": \"{{managed_user_name}}\",\n  \"gender\": \"m\",\n  \"email\": \"{{managed_user_email}}\",\n  \"profile_image\": null,\n  \"whatsapp_number\": null,\n  \"alternative_number\": null,\n  \"status\": \"pending\",\n  \"is_active\": true,\n  \"reason\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                      " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                      " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                      "if(pm.response.code<300){pm.collectionVariables.set('managed_user_id',pm.response.json().data.user_id);}"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List users - pagination, search, filters, sorting",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/admin/users?page=1&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "search",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "search_column",
+                      "value": "all",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "sort_by",
+                      "value": "user_id",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "sort_order",
+                      "value": "asc",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "user_id",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "user_code",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "user_name",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "country_code",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "user_phone_number",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "email",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "gender",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "status",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "is_active",
+                      "value": "true",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "is_phone_number_verified",
+                      "value": "true",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "created_at",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "updated_at",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get user by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/users/{{managed_user_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Update user profile",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/users/{{managed_user_id}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"user_name\": \"{{managed_user_name}}\",\n  \"status\": \"verified\",\n  \"is_active\": true,\n  \"reason\": \"Reviewed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                      " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                      " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Add user bank account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/users/{{managed_user_id}}/accounts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"account_number\": \"{{bank_account_number}}\",\n  \"account_holder_name\": \"{{bank_account_holder_name}}\",\n  \"ifsc_code\": \"{{bank_ifsc_code}}\",\n  \"branch_name\": \"{{bank_branch_name}}\",\n  \"branch_address\": \"{{bank_branch_address}}\",\n  \"passbook_image\": null,\n  \"is_default\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                      " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                      " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                      "if(pm.response.code<300){pm.collectionVariables.set('managed_user_account_id',pm.response.json().data.user_account_id);}"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List user bank accounts",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/admin/users/{{managed_user_id}}/accounts?page=1&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "users",
+                    "{{managed_user_id}}",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "search",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "search_column",
+                      "value": "all",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "sort_by",
+                      "value": "user_account_id",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "sort_order",
+                      "value": "asc",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "user_account_id",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "account_number",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "account_holder_name",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "ifsc_code",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "branch_name",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "branch_address",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "is_default",
+                      "value": "true",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "created_at",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "updated_at",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get user bank account by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/users/{{managed_user_id}}/accounts/{{managed_user_account_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Admin update user bank details",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/users/{{managed_user_id}}/accounts/{{managed_user_account_id}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"account_holder_name\": \"{{bank_account_holder_name}}\",\n  \"account_number\": \"{{bank_account_number}}\",\n  \"ifsc_code\": \"{{bank_ifsc_code}}\",\n  \"branch_name\": \"{{bank_branch_name}}\",\n  \"branch_address\": \"{{bank_branch_address}}\",\n  \"passbook_image\": null,\n  \"is_default\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                      " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                      " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Mark sample user deleted - preserves history",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/users/{{managed_user_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Manage owners",
+          "description": "Create once per profile. DELETE marks only this sample profile deleted and preserves bank accounts/history. Module key owner_management controls ordinary admin access.",
+          "item": [
+            {
+              "name": "Create owner",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/owners",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"user_name\": \"{{managed_owner_user_name}}\",\n  \"country_code\": \"{{managed_country_code}}\",\n  \"owner_phone_number\": \"{{managed_owner_phone_number}}\",\n  \"owner_name\": \"{{managed_owner_name}}\",\n  \"email\": \"{{managed_owner_email}}\",\n  \"password\": \"{{managed_owner_password}}\",\n  \"gender\": \"f\",\n  \"alternative_number\": null,\n  \"profile_image\": null,\n  \"alternative_email\": null,\n  \"whatsapp_number\": null,\n  \"doc_type\": \"passport\",\n  \"doc_number\": \"REPLACE_WITH_DOCUMENT_NUMBER\",\n  \"doc_image\": \"/uploads/owner-document.jpg\",\n  \"pin_code\": \"560001\",\n  \"state\": \"Karnataka\",\n  \"city\": \"Bengaluru\",\n  \"area\": \"Central\",\n  \"lat\": 12.9716,\n  \"long\": 77.5946,\n  \"address\": \"REPLACE_WITH_ADDRESS\",\n  \"status\": \"pending\",\n  \"kyc_verification\": false,\n  \"reason\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                      " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                      " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                      "if(pm.response.code<300){pm.collectionVariables.set('managed_owner_id',pm.response.json().data.owner_id);}"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List owners - pagination, search, filters, sorting",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/admin/owners?page=1&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "owners"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "search",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "search_column",
+                      "value": "all",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "sort_by",
+                      "value": "owner_id",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "sort_order",
+                      "value": "asc",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "owner_id",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "owner_code",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "owner_name",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "country_code",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "owner_phone_number",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "email",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "gender",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "status",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "kyc_verification",
+                      "value": "true",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "is_email_verified",
+                      "value": "true",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "city",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "state",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "area",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "is_phone_number_verified",
+                      "value": "true",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "created_at",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "updated_at",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get owner by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/owners/{{managed_owner_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Update owner profile",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/owners/{{managed_owner_id}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"owner_name\": \"{{managed_owner_name}}\",\n  \"status\": \"verified\",\n  \"kyc_verification\": true,\n  \"reason\": \"Reviewed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                      " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                      " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Add owner bank account",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/owners/{{managed_owner_id}}/accounts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"account_number\": \"{{bank_account_number}}\",\n  \"account_holder_name\": \"{{bank_account_holder_name}}\",\n  \"ifsc_code\": \"{{bank_ifsc_code}}\",\n  \"branch_name\": \"{{bank_branch_name}}\",\n  \"branch_address\": \"{{bank_branch_address}}\",\n  \"passbook_image\": null,\n  \"is_default\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                      " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                      " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                      "if(pm.response.code<300){pm.collectionVariables.set('managed_owner_account_id',pm.response.json().data.owner_account_id);}"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List owner bank accounts",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/admin/owners/{{managed_owner_id}}/accounts?page=1&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "owners",
+                    "{{managed_owner_id}}",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "search",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "search_column",
+                      "value": "all",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "sort_by",
+                      "value": "owner_account_id",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "sort_order",
+                      "value": "asc",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "owner_account_id",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "account_number",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "account_holder_name",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "ifsc_code",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "branch_name",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "branch_address",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "is_default",
+                      "value": "true",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "created_at",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    },
+                    {
+                      "key": "updated_at",
+                      "value": "",
+                      "disabled": true,
+                      "description": "Optional. Enable in Params; filters combine with AND."
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get owner bank account by ID",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/owners/{{managed_owner_id}}/accounts/{{managed_owner_account_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Admin update owner bank details",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/owners/{{managed_owner_id}}/accounts/{{managed_owner_account_id}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"account_holder_name\": \"{{bank_account_holder_name}}\",\n  \"account_number\": \"{{bank_account_number}}\",\n  \"ifsc_code\": \"{{bank_ifsc_code}}\",\n  \"branch_name\": \"{{bank_branch_name}}\",\n  \"branch_address\": \"{{bank_branch_address}}\",\n  \"passbook_image\": null,\n  \"is_default\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                      " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                      " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Mark sample owner deleted - preserves history",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/owners/{{managed_owner_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Logout after people management",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "10 - Venue management (admin)",
+      "description": "Apply migration 015. Run separately with existing credentials. Set venue_name; admin also selects venue_owner_id from the dropdown. Creates a venue, two slots, singleton amenities, decoration, two meals and linked prices. Owner edits to approved venues require review. Admin actions use venue_management module grants.",
+      "item": [
+        {
+          "name": "Admin login before venue management",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{admin_login}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "identifier accepts email or username. You may instead send email or username, but provide exactly one login field. Usernames contain no spaces. Set admin_login in the environment; legacy admin_email is used as a fallback."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('run_suffix',Date.now().toString());",
+                  "if (!pm.variables.get('admin_login')) pm.variables.set('admin_login',pm.variables.get('admin_email')||pm.variables.get('admin_username')||'');",
+                  "if (pm.request.body && pm.request.body.mode === 'raw') {",
+                  "  const resolve = value => typeof value === 'string' ? pm.variables.replaceIn(value) : Array.isArray(value) ? value.map(resolve) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)])) : value;",
+                  "  pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Successful envelope', function () { pm.expect(pm.response.json().status).to.eql(true); });",
+                  "pm.test('Login returns module flags', function () { const data=pm.response.json().data; pm.expect(data.permissions).to.be.an('array'); if(data.permissions.length) pm.expect(data.permissions[0]).to.have.keys('module_id','module_code','module_key','module_name','all','create','read','edit','delete','view'); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Owner dropdown - select venue_owner_id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/venues/owners?page=1&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "venues",
+                "owners"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "search_column",
+                  "value": "all",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "sort_by",
+                  "value": "owner_id",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "owner_id",
+                  "value": "{{venue_owner_id}}",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "owner_code",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "owner_name",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Create venue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"owner_id\": \"{{venue_owner_id}}\",\n  \"venue_name\": \"{{venue_name}}\",\n  \"venue_hall_capacity\": 300,\n  \"venue_dining_capacity\": 100,\n  \"venue_available_rooms_count\": 5,\n  \"venue_images\": [\n    \"/uploads/hall.jpg\"\n  ],\n  \"venue_documents\": [\n    \"/uploads/venue-proof.pdf\"\n  ],\n  \"pin_code\": \"560001\",\n  \"state\": \"Karnataka\",\n  \"city\": \"Bengaluru\",\n  \"area\": \"Central\",\n  \"lat\": 12.9716,\n  \"long\": 77.5946,\n  \"venue_number\": \"+919876543210\",\n  \"venue_alternative_number\": null,\n  \"venue_website_url\": \"https://example.com/hall\",\n  \"email\": \"hall@example.com\",\n  \"venue_parking_capacity\": 30,\n  \"venue_length\": \"100.50\",\n  \"venue_width\": \"50.00\",\n  \"venue_height\": \"15.00\",\n  \"refund_policy\": [\n    \"Refund terms\"\n  ],\n  \"cancellation_policy\": [\n    \"Cancellation terms\"\n  ],\n  \"description\": \"Sample venue description\",\n  \"is_active\": true,\n  \"is_cancellation_availble\": true,\n  \"venue_year_established\": 2020,\n  \"status\": \"Pending\",\n  \"reason\": null,\n  \"venue_address\": \"{{venue_address}}\",\n  \"cancellation_within_days\": 7,\n  \"is_cancellation_from_confirmed_date\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": " Cancellation days: 1-3650. false measures from booking creation; true measures from confirmed_at. Future bookings snapshot this policy."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                  "if(pm.response.code<300)pm.collectionVariables.set('venue_id',pm.response.json().data.venue_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "List venues - optional owner filter",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/venues?page=1&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "venues"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "search_column",
+                  "value": "all",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "sort_by",
+                  "value": "venue_id",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "venue_id",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "venue_code",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "venue_name",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "venue_hall_capacity",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "venue_dining_capacity",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "venue_available_rooms_count",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "venue_parking_capacity",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "pin_code",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "state",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "city",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "area",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "venue_number",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "email",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "is_active",
+                  "value": "true",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "is_cancellation_availble",
+                  "value": "true",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "venue_year_established",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "created_at",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "updated_at",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "owner_id",
+                  "value": "{{venue_owner_id}}",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "min_capacity",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                },
+                {
+                  "key": "max_capacity",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional. Enable in Params and set a value. Filters combine with AND."
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get venue including empty configuration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update venue and approve",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_hall_capacity\": 350,\n  \"status\": \"Active\",\n  \"is_active\": true,\n  \"reason\": null,\n  \"venue_address\": \"{{venue_address}}\",\n  \"is_cancellation_availble\": true,\n  \"cancellation_within_days\": 7,\n  \"is_cancellation_from_confirmed_date\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": " Cancellation days: 1-3650. false measures from booking creation; true measures from confirmed_at. Future bookings snapshot this policy."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Create morning slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/type-slots",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_type_slot_id\": null,\n  \"slot_name\": \"Morning\",\n  \"from_time\": \"08:00\",\n  \"to_time\": \"16:00\",\n  \"description\": \"Morning events\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Single POST save: venue_type_slot_id = null creates a record (HTTP 201); an existing ID updates it (HTTP 200). venue_id stays in the URL. Unknown existing IDs return 404. No separate child PUT endpoint."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                  "if(pm.response.code<300)pm.collectionVariables.set('venue_type_slot_id',pm.response.json().data.venue_type_slot_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Create overnight slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/type-slots",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_type_slot_id\": null,\n  \"slot_name\": \"Evening\",\n  \"from_time\": \"18:00\",\n  \"to_time\": \"06:00\",\n  \"description\": \"Overnight events\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Single POST save: venue_type_slot_id = null creates a record (HTTP 201); an existing ID updates it (HTTP 200). venue_id stays in the URL. Unknown existing IDs return 404. No separate child PUT endpoint."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                  "if(pm.response.code<300)pm.collectionVariables.set('venue_evening_slot_id',pm.response.json().data.venue_type_slot_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update morning slot (POST save)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/type-slots",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_type_slot_id\": \"{{venue_type_slot_id}}\",\n  \"slot_name\": \"Morning Updated\",\n  \"description\": \"Updated morning slot\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Single POST save: venue_type_slot_id = null creates a record (HTTP 201); an existing ID updates it (HTTP 200). venue_id stays in the URL. Unknown existing IDs return 404. No separate child PUT endpoint."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('Updated existing record',function(){pm.expect(pm.response.json().message).to.eql('Venue record updated');});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Create amenities - singleton upsert",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/amenities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_chairs_available\": true,\n  \"is_ac_available\": true,\n  \"is_fan_available\": true,\n  \"is_guest_room_available\": false,\n  \"is_parking_available\": true,\n  \"is_washroom_available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update existing amenities",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/amenities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_guest_room_available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Create decoration",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/decorations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_decoration_id\": null,\n  \"venue_decoration_name\": \"Flower decoration\",\n  \"venue_decoration_images\": [\n    \"/uploads/flowers.jpg\"\n  ],\n  \"venue_decoration_price\": \"10000.00\",\n  \"venue_decoration_advance_price\": \"1000.00\",\n  \"advance_return_within_date\": null,\n  \"is_cancellation_availble\": true,\n  \"cancelation_policy\": [\n    \"Cancellation terms\"\n  ],\n  \"return_policy\": [\n    \"Return terms\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Single POST save: venue_decoration_id = null creates a record (HTTP 201); an existing ID updates it (HTTP 200). venue_id stays in the URL. Unknown existing IDs return 404. No separate child PUT endpoint."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                  "if(pm.response.code<300)pm.collectionVariables.set('venue_decoration_id',pm.response.json().data.venue_decoration_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update decoration (POST save)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/decorations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_decoration_id\": \"{{venue_decoration_id}}\",\n  \"venue_decoration_price\": \"12000.00\",\n  \"venue_decoration_advance_price\": \"1500.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Single POST save: venue_decoration_id = null creates a record (HTTP 201); an existing ID updates it (HTTP 200). venue_id stays in the URL. Unknown existing IDs return 404. No separate child PUT endpoint."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('Updated existing record',function(){pm.expect(pm.response.json().message).to.eql('Venue record updated');});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Create vegetarian meals",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/meals",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_meals_id\": null,\n  \"meal_deatails\": [\n    \"Rice\",\n    \"Curry\",\n    \"Dessert\"\n  ],\n  \"is_veg\": true,\n  \"is_non_veg\": false,\n  \"per_plate_price\": \"300.00\",\n  \"meals_advance_price\": \"1000.00\",\n  \"advance_return_within_date\": null,\n  \"is_cancellation_availble\": true,\n  \"cancelation_policy\": [\n    \"Cancellation terms\"\n  ],\n  \"return_policy\": [\n    \"Return terms\"\n  ],\n  \"venue_meals_images\": [\n    \"/uploads/meal.jpg\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Single POST save: venue_meals_id = null creates a record (HTTP 201); an existing ID updates it (HTTP 200). venue_id stays in the URL. Unknown existing IDs return 404. No separate child PUT endpoint. venue_meals_images is an optional array of up to 100 image URLs/keys (2048 characters each); [] clears it, omission on update preserves it. Owner meal edits return Active venues to Pending for admin reapproval."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                  "if(pm.response.code<300)pm.collectionVariables.set('venue_meals_id',pm.response.json().data.venue_meals_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Create nonvegetarian meals - second record",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/meals",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_meals_id\": null,\n  \"meal_deatails\": [\n    \"Rice\",\n    \"Chicken curry\"\n  ],\n  \"is_veg\": false,\n  \"is_non_veg\": true,\n  \"per_plate_price\": \"450.00\",\n  \"meals_advance_price\": \"1000.00\",\n  \"advance_return_within_date\": null,\n  \"is_cancellation_availble\": true,\n  \"cancelation_policy\": [\n    \"Cancellation terms\"\n  ],\n  \"return_policy\": [\n    \"Return terms\"\n  ],\n  \"venue_meals_images\": [\n    \"/uploads/meal.jpg\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Single POST save: venue_meals_id = null creates a record (HTTP 201); an existing ID updates it (HTTP 200). venue_id stays in the URL. Unknown existing IDs return 404. No separate child PUT endpoint. venue_meals_images is an optional array of up to 100 image URLs/keys (2048 characters each); [] clears it, omission on update preserves it. Owner meal edits return Active venues to Pending for admin reapproval."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                  "if(pm.response.code<300)pm.collectionVariables.set('venue_nonveg_meals_id',pm.response.json().data.venue_meals_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update vegetarian meals (POST save)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/meals",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_meals_id\": \"{{venue_meals_id}}\",\n  \"per_plate_price\": \"325.00\",\n  \"meal_deatails\": [\n    \"Rice\",\n    \"Curry\",\n    \"Dessert\",\n    \"Soup\"\n  ],\n  \"venue_meals_images\": [\n    \"/uploads/meal.jpg\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Single POST save: venue_meals_id = null creates a record (HTTP 201); an existing ID updates it (HTTP 200). venue_id stays in the URL. Unknown existing IDs return 404. No separate child PUT endpoint. venue_meals_images is an optional array of up to 100 image URLs/keys (2048 characters each); [] clears it, omission on update preserves it. Owner meal edits return Active venues to Pending for admin reapproval."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('Updated existing record',function(){pm.expect(pm.response.json().message).to.eql('Venue record updated');});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Venue type slots dropdown for price",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/type-slots/dropdown",
+            "description": "Dropdown options for the selected venue. No body or query parameters. Response data is an array containing value (record ID), label and relevant fields. Owner scope or admin venue_management Read/View/All is required."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('Dropdown options',function(){const data=pm.response.json().data;pm.expect(data).to.be.an('array');data.forEach(option=>{pm.expect(option.value).to.be.a('string');pm.expect(option.label).to.be.a('string');});});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Venue decorations dropdown for price",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/decorations/dropdown",
+            "description": "Dropdown options for the selected venue. No body or query parameters. Response data is an array containing value (record ID), label and relevant fields. Owner scope or admin venue_management Read/View/All is required."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('Dropdown options',function(){const data=pm.response.json().data;pm.expect(data).to.be.an('array');data.forEach(option=>{pm.expect(option.value).to.be.a('string');pm.expect(option.label).to.be.a('string');});});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Venue meals dropdown for price",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/meals/dropdown",
+            "description": "Dropdown options for the selected venue. No body or query parameters. Response data is an array containing value (record ID), label and relevant fields. Owner scope or admin venue_management Read/View/All is required."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('Dropdown options',function(){const data=pm.response.json().data;pm.expect(data).to.be.an('array');data.forEach(option=>{pm.expect(option.value).to.be.a('string');pm.expect(option.label).to.be.a('string');});});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create linked morning price",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/prices",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_price_id\": null,\n  \"venue_type_slot_id\": \"{{venue_type_slot_id}}\",\n  \"venue_from_date\": \"2027-01-01\",\n  \"venue_to_date\": \"2027-12-31\",\n  \"venue_price\": \"25000.00\",\n  \"venue_advance_price\": \"2500.00\",\n  \"is_default\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Price save: null/missing venue_price_id creates; populated ID updates. Slot supplies times. Active dated ranges cannot overlap for the same venue and slot. Default prices require null dates. is_active=false archives a price. Select decoration and meals independently in user booking requests."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                  "if(pm.response.code<300)pm.collectionVariables.set('venue_price_id',pm.response.json().data.venue_price_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Create linked evening price",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/prices",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_price_id\": null,\n  \"venue_type_slot_id\": \"{{venue_evening_slot_id}}\",\n  \"venue_from_date\": \"2027-01-01\",\n  \"venue_to_date\": \"2027-12-31\",\n  \"venue_price\": \"30000.00\",\n  \"venue_advance_price\": \"2500.00\",\n  \"is_default\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Price save: null/missing venue_price_id creates; populated ID updates. Slot supplies times. Active dated ranges cannot overlap for the same venue and slot. Default prices require null dates. is_active=false archives a price. Select decoration and meals independently in user booking requests."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+                  "if(pm.response.code<300)pm.collectionVariables.set('venue_evening_price_id',pm.response.json().data.venue_price_id);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update morning price (POST save)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/prices",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_price_id\": \"{{venue_price_id}}\",\n  \"venue_price\": \"27500.00\",\n  \"venue_advance_price\": \"3000.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Price save: null/missing venue_price_id creates; populated ID updates. Slot supplies times. Active dated ranges cannot overlap for the same venue and slot. Default prices require null dates. is_active=false archives a price. Select decoration and meals independently in user booking requests."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.request.body&&pm.request.body.mode==='raw'){",
+                  " const resolve=value=>typeof value==='string'?pm.variables.replaceIn(value):Array.isArray(value)?value.map(resolve):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,resolve(child)])):value;",
+                  " pm.request.body.update(JSON.stringify(resolve(JSON.parse(pm.request.body.raw))));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('Updated existing record',function(){pm.expect(pm.response.json().message).to.eql('Venue record updated');});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get complete venue configuration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('All configuration tables returned',function(){const data=pm.response.json().data;['venue_type_slots','venue_price_details','venue_decoration_details','venue_meals_details'].forEach(key=>pm.expect(data[key]).to.be.an('array'));pm.expect(data.venue_aminites).to.be.an('object');});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Optional cleanup - only the sample venue and its configuration",
+          "description": "Run after review. Remove prices first to release package/slot references. Venue deletion preserves the venue row and any bookings.",
+          "item": [
+            {
+              "name": "Delete morning price",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/venues/{{venue_id}}/prices/{{venue_price_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete evening price",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/venues/{{venue_id}}/prices/{{venue_evening_price_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete decoration",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/venues/{{venue_id}}/decorations/{{venue_decoration_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete vegetarian meal record",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/venues/{{venue_id}}/meals/{{venue_meals_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete nonvegetarian meal record",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/venues/{{venue_id}}/meals/{{venue_nonveg_meals_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete morning slot",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/venues/{{venue_id}}/type-slots/{{venue_type_slot_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete evening slot",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/venues/{{venue_id}}/type-slots/{{venue_evening_slot_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete amenities",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/venues/{{venue_id}}/amenities"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Mark sample venue deleted",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/admin/venues/{{venue_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Logout after venue flow",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Shared file uploads - run separately after login",
+      "item": [
+        {
+          "name": "Upload image or file to S3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Actor-Type",
+                "value": "admin"
+              }
+            ],
+            "url": "{{base_url}}/api/uploads",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "folder",
+                  "type": "text",
+                  "value": "general"
+                }
+              ]
+            },
+            "description": "Log in first, choose an actual file in Body > form-data, and keep the cookie jar enabled. Do not set Content-Type manually. Optional folder is a simple name. Maximum 10 MiB. AWS_REGION, AWS_S3_BUCKET and server credentials must be configured. Response url/key are stable; preview_url expires in 600 seconds. Keep the bucket private."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('File uploaded', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) { const data = pm.response.json().data; pm.environment.set('uploaded_file_key',data.key); pm.environment.set('uploaded_file_url',data.url); pm.environment.set('uploaded_file_preview_url',data.preview_url); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Default venue pricing - run separately after login",
+      "description": "Migration 020. One default per venue/slot. A new default replaces the previous one atomically. Owner changes require normal venue reapproval. Set venue_id and an existing venue_price_id.",
+      "item": [
+        {
+          "name": "Set selected price as slot default",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/admin/venues/{{venue_id}}/prices",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue_price_id\": \"{{venue_price_id}}\",\n  \"is_default\": true,\n  \"venue_from_date\": null,\n  \"venue_to_date\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Price save: null/missing venue_price_id creates; populated ID updates. Slot supplies times. Active dated ranges cannot overlap for the same venue and slot. Default prices require null dates. is_active=false archives a price. Select decoration and meals independently in user booking requests."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Default saved', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.is_default).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Bookings, refund review and notifications",
+      "description": "Log in through the Admin authentication folder first. Booking reads/refund decisions require booking management grants. Notification devices and inbox are private to the current admin.",
+      "item": [
+        {
+          "name": "admin - register real FCM device (optional)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/notifications/devices",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "notifications",
+                "devices"
+              ]
+            },
+            "description": "Get an actual registration token from the Firebase frontend SDK. Skipped when blank.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{admin_fcm_token}}\",\n  \"platform\": \"web\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('admin_fcm_token')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; const value = data.device_id; if (value) pm.environment.set('admin_device_id', value); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "admin bookings - paginated and filtered",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings?page=1&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "BKG",
+                  "disabled": true
+                },
+                {
+                  "key": "booking_status",
+                  "value": "Accepted",
+                  "disabled": true
+                },
+                {
+                  "key": "payment_state",
+                  "value": "paid",
+                  "disabled": true
+                },
+                {
+                  "key": "venue_id",
+                  "value": "{{venue_id}}",
+                  "disabled": true
+                },
+                {
+                  "key": "owner_id",
+                  "value": "OWNER_ID",
+                  "disabled": true
+                },
+                {
+                  "key": "user_id",
+                  "value": "USER_ID",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin booking detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings/{{booking_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings",
+                "{{booking_id}}"
+              ]
+            },
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "admin notification inbox",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/notifications?page=1&limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "unread_only",
+                  "value": "true",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const data = pm.response.json().data; const value = data.items[0]?.notification_id; if (value) pm.environment.set('admin_notification_id', value); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "admin mark notification read",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/notifications/{{admin_notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "notifications",
+                "{{admin_notification_id}}",
+                "read"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('admin_notification_id')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin pending refund reviews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings/refund-reviews?page=1&limit=20&status=Pending",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings",
+                "refund-reviews"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "Pending"
+                }
+              ]
+            },
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_refund_examples') !== 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin approve refund - worker processes after review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/admin/bookings/{{booking_id}}/refund-reviews/{{refund_review_id}}/decision",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "bookings",
+                "{{booking_id}}",
+                "refund-reviews",
+                "{{refund_review_id}}",
+                "decision"
+              ]
+            },
+            "description": "Requires booking_management Edit. Change decision to reject to decline. Approved does not mean processed; worker/provider completion determines final state. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"approve\",\n  \"reason\": \"Reviewed test booking; owner unavailable\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('run_refund_examples') !== 'true') pm.execution.skipRequest();",
+                  "if (!pm.variables.get('refund_review_id')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "admin unregister this push device (optional)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/admin/notifications/devices/{{admin_device_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "notifications",
+                "devices",
+                "{{admin_device_id}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('admin_device_id')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected status', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

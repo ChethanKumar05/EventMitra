@@ -12,11 +12,9 @@ const amenities = ['is_chairs_available', 'is_ac_available', 'is_fan_available',
 const partFields: Record<VenuePart, string[]> = {
   'type-slots': ['slot_name', 'from_time', 'to_time', 'description', 'is_active'],
   amenities,
-  prices: ['is_default', 'venue_type_slot_id', 'venue_from_date', 'venue_to_date', 'venue_from_time', 'venue_to_time', 'venue_price', 'venue_advance_price',
-    'venue_decoration_id', 'venue_decoration_from_date', 'venue_decoration_to_date', 'venue_decoration_from_time', 'venue_decoration_to_time',
-    'venue_meals_id', 'venue_meals_from_date', 'venue_meals_to_date', 'venue_meals_from_time', 'venue_meals_to_time'],
+  prices: ['is_default','is_active', 'venue_type_slot_id', 'venue_from_date', 'venue_to_date', 'venue_price', 'venue_advance_price'],
   decorations: ['venue_decoration_name', 'venue_decoration_images', 'venue_decoration_price', 'venue_decoration_advance_price', 'advance_return_within_date', 'is_cancellation_availble', 'cancelation_policy', 'return_policy'],
-  meals: ['meal_deatails', 'is_veg', 'is_non_veg', 'per_plate_price', 'meals_advance_price', 'advance_return_within_date', 'is_cancellation_availble', 'cancelation_policy', 'return_policy'],
+  meals: ['meal_deatails', 'venue_meals_images', 'is_veg', 'is_non_veg', 'per_plate_price', 'meals_advance_price', 'advance_return_within_date', 'is_cancellation_availble', 'cancelation_policy', 'return_policy'],
 };
 
 function bodyObject(value: unknown, allowed: readonly string[]): Record<string, unknown> {
@@ -50,7 +48,7 @@ function time(value: unknown, key: string): string {
 }
 
 export function managedVenueInput(value: unknown, admin: boolean, create = false): VenueInput {
-  const body = bodyObject(value, [...integers, ...venueArrays, ...venueText, 'lat', 'long', 'venue_length', 'venue_width', 'venue_height', 'is_active', 'is_cancellation_availble', ...(admin ? ['status', 'reason', ...(create ? ['owner_id'] : [])] : [])]);
+  const body = bodyObject(value, [...integers, ...venueArrays, ...venueText, 'lat', 'long', 'venue_length', 'venue_width', 'venue_height', 'is_active', 'is_cancellation_availble', 'cancellation_within_days', 'is_cancellation_from_confirmed_date', ...(admin ? ['status', 'reason', ...(create ? ['owner_id'] : [])] : [])]);
   const input: VenueInput = {};
   if (create) input.venue_name = text(body.venue_name, 'venue_name', 200);
   if (create && admin) input.owner_id = recordId(body.owner_id);
@@ -66,7 +64,11 @@ export function managedVenueInput(value: unknown, admin: boolean, create = false
       if (typeof val !== 'number' || !Number.isFinite(val) || Math.abs(val) > (key === 'lat' ? 90 : 180)) httpError(400, `Invalid ${key}`);
       input[key] = val;
     } else if (['venue_length', 'venue_width', 'venue_height'].includes(key)) input[key] = val === null ? null : decimal(val, key, 8);
-    else if (key === 'is_active' || key === 'is_cancellation_availble') input[key] = boolean(val, key);
+    else if (key === 'cancellation_within_days') {
+      if (val !== null && (typeof val !== 'number' || !Number.isInteger(val) || val < 1 || val > 3650)) httpError(400, 'cancellation_within_days must be an integer from 1 to 3650');
+      input[key] = val as number | null;
+    }
+    else if (key === 'is_active' || key === 'is_cancellation_availble' || key === 'is_cancellation_from_confirmed_date') input[key] = boolean(val, key);
     else if (key === 'status') {
       if (typeof val !== 'string' || !(venueStatuses as readonly string[]).includes(val)) httpError(400, 'Invalid status'); input.status = val;
     } else if (key === 'venue_name') input[key] = text(val, key, 200);
@@ -91,16 +93,16 @@ export function managedVenueInput(value: unknown, admin: boolean, create = false
 export function venuePartInput(part: VenuePart, value: unknown, create = false): VenueInput {
   const body = bodyObject(value, partFields[part]), input: VenueInput = {};
   if (create) {
-    const required = part === 'type-slots' ? ['slot_name', 'from_time', 'to_time'] : part === 'prices' ? ['venue_type_slot_id', 'venue_from_date', 'venue_to_date', 'venue_from_time', 'venue_to_time', 'venue_price'] : part === 'decorations' ? ['venue_decoration_name'] : [];
+    const required = part === 'type-slots' ? ['slot_name', 'from_time', 'to_time'] : part === 'prices' ? ['venue_type_slot_id','venue_price'] : part === 'decorations' ? ['venue_decoration_name'] : [];
     for (const key of required) if (body[key] === undefined || body[key] === null) httpError(400, `${key} is required`);
   }
   for (const [key, val] of Object.entries(body)) {
     if (key.startsWith('is_')) input[key] = boolean(val, key);
     else if (key.endsWith('_id')) input[key] = val === null && key !== 'venue_type_slot_id' ? null : recordId(val);
-    else if (key.endsWith('_date')) input[key] = val === null && !['venue_from_date', 'venue_to_date'].includes(key) ? null : date(val, key);
+    else if (key.endsWith('_date')) input[key] = val === null ? null : date(val, key);
     else if (key.endsWith('_time')) input[key] = val === null && !['from_time', 'to_time', 'venue_from_time', 'venue_to_time'].includes(key) ? null : time(val, key);
     else if (key.endsWith('_price')) input[key] = decimal(val, key);
-    else if (['venue_decoration_images', 'meal_deatails', 'cancelation_policy', 'return_policy'].includes(key)) input[key] = strings(val, key);
+    else if (['venue_decoration_images', 'venue_meals_images', 'meal_deatails', 'cancelation_policy', 'return_policy'].includes(key)) input[key] = strings(val, key);
     else if (key === 'description') input[key] = val === null || val === '' ? null : text(val, key, 10000);
     else input[key] = text(val, key, key === 'slot_name' ? 100 : 150);
   }

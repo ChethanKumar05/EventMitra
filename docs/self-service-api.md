@@ -1,5 +1,7 @@
 # User/owner profiles, bank edits and booking calendars
 
+Migration 022 extends booking list/calendar items with `venue_type_slot_id`, `slot_details`, `confirmed_at` and `cancelled_at`. Calendar status counts include Requested/Accepted/Rejected/Cancelled/Confirmed, with no Pending/Hold keys. Confirmed is a subset of Accepted. See [booking cancellation and response updates](booking-cancellation-api.md).
+
 Run `npm run migrate` to apply new **021_self_service_profiles_migration**. It adds `deleted_at` auditing to user/owner profiles and calendar lookup indexes. Existing migrations are unchanged. Profile/calendar writes use the same authenticated sessions and PostgreSQL/raw-SQL structure as the existing APIs.
 
 ## Updated and new endpoints

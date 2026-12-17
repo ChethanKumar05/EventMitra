@@ -7,4 +7,5 @@ export type NotificationRecipient = 'user' | 'owner' | 'admin';
 export interface BookingActor { type: NotificationRecipient; id: string; token: string; }
 export interface BookingInput {
   venue_price_id: string; booking_date: string; guest_count: number; include_decoration: boolean; include_meals: boolean; contact_email?: string;
+  venue_id?:string; venue_decoration_id?:string; venue_meals_id?:string;
 }

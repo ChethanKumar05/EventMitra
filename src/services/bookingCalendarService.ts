@@ -1,6 +1,7 @@
 import { pool } from '../config/database';
 import { BookingCalendarQuery,SelfProfileActor } from '../types/selfService';
 import { assertBookingActor } from './bookingAuthorizationService';
+import { bookingSlotJson,bookingOptionsColumns } from './bookingProjectionService';
 
 export async function getBookingCalendar(actor:SelfProfileActor,query:BookingCalendarQuery){
   await assertBookingActor(actor);
@@ -15,7 +16,8 @@ export async function getBookingCalendar(actor:SelfProfileActor,query:BookingCal
         AND ($5::int IS NULL OR extract(day FROM ($1::date+day_offset))=$5)
     ), candidates AS (
       SELECT b.booking_id,b.booking_code,b.venue_id,v.venue_name,b.booking_date,b.booking_from,b.booking_to,b.guest_count,
-        b.booking_status,b.payment_state,b.advance_amount,b.is_advance_paid,
+        b.booking_status,b.payment_state,b.advance_amount,b.is_advance_paid,b.confirmed_at,b.accepted_at,b.paid_at,b.cancelled_at,
+        b.venue_price_id,b.venue_type_slot_id,${bookingSlotJson()} AS slot_details,${bookingOptionsColumns()},
         (b.booking_status='Accepted' AND b.payment_state IN ('paid','not_required')) AS is_confirmed,
         ARRAY(SELECT d.calendar_date FROM selected_days d
           WHERE b.booking_from<((d.calendar_date+1)::timestamp AT TIME ZONE $3) AND b.booking_to>(d.calendar_date::timestamp AT TIME ZONE $3)
@@ -32,8 +34,7 @@ export async function getBookingCalendar(actor:SelfProfileActor,query:BookingCal
           'Accepted',count(m.booking_id) FILTER(WHERE m.booking_status='Accepted'),
           'Rejected',count(m.booking_id) FILTER(WHERE m.booking_status='Rejected'),
           'Cancelled',count(m.booking_id) FILTER(WHERE m.booking_status='Cancelled'),
-          'Pending',count(m.booking_id) FILTER(WHERE m.booking_status='Pending'),
-          'Hold',count(m.booking_id) FILTER(WHERE m.booking_status='Hold')) AS status_counts
+          'Confirmed',count(m.booking_id) FILTER(WHERE m.is_confirmed)) AS status_counts
       FROM selected_days d LEFT JOIN matching m ON d.calendar_date=ANY(m.calendar_dates) GROUP BY d.calendar_date
     ) SELECT (SELECT count(*)::int FROM matching) AS total,
       coalesce((SELECT json_agg(page_items ORDER BY booking_from,booking_id) FROM page_items),'[]'::json) AS items,

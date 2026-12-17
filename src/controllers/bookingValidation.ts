@@ -39,11 +39,15 @@ export function discoveryQuery(query: Request['query']): DiscoveryQuery {
 }
 
 export function bookingInput(value: unknown): BookingInput {
-  const body = userBody(value, ['venue_price_id', 'booking_date', 'guest_count', 'include_decoration', 'include_meals', 'contact_email']);
+  const body = userBody(value, ['venue_id','venue_decoration_id','venue_meals_id','venue_price_id', 'booking_date', 'guest_count', 'include_decoration', 'include_meals', 'contact_email']);
   const date = bookingDate(body.booking_date);
   if (typeof body.guest_count !== 'number' || !Number.isInteger(body.guest_count) || body.guest_count < 1 || body.guest_count > 100000) httpError(400, 'guest_count must be an integer between 1 and 100000');
   for (const key of ['include_decoration', 'include_meals']) if (body[key] !== undefined && typeof body[key] !== 'boolean') httpError(400, `${key} must be boolean`);
-  return { venue_price_id: recordId(body.venue_price_id), booking_date: date, guest_count: body.guest_count, include_decoration: body.include_decoration === true, include_meals: body.include_meals === true, ...(body.contact_email !== undefined ? { contact_email: normalizeEmail(body.contact_email) } : {}) };
+  const options:Pick<BookingInput,'venue_id'|'venue_decoration_id'|'venue_meals_id'>={};
+  for(const key of ['venue_id','venue_decoration_id','venue_meals_id'] as const)if(body[key]!=null)options[key]=recordId(body[key]);
+  if(options.venue_decoration_id&&body.include_decoration===false)httpError(400,'include_decoration cannot be false when venue_decoration_id is selected');
+  if(options.venue_meals_id&&body.include_meals===false)httpError(400,'include_meals cannot be false when venue_meals_id is selected');
+  return { venue_price_id: recordId(body.venue_price_id), booking_date: date, guest_count: body.guest_count, include_decoration: !!options.venue_decoration_id || body.include_decoration === true, include_meals: !!options.venue_meals_id || body.include_meals === true,...options, ...(body.contact_email !== undefined ? { contact_email: normalizeEmail(body.contact_email) } : {}) };
 }
 
 export function bookingIdempotencyKey(value: unknown): string {
