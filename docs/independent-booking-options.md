@@ -73,7 +73,7 @@ GET `/api/user/venues?booking_date=2027-01-20&page=1&limit=20` includes:
 - `venue_decoration_details`, `venue_meals_details`, `venue_type_slots`: venue-scoped options.
 - `booking_date`, `is_available=true`, `has_price_for_date=true` for date-filtered results.
 
-For each slot the server selects the matching date-specific price first, then its default. Accepted overlapping reservations block the slot; Requested bookings do not. Expired unpaid acceptance windows do not block discovery while the worker catches up. Overnight slots and timezone conversion use the same rules as booking creation. Venues with no free priced slot are excluded **before pagination/counting** when booking_date is supplied. Without a date, discovery includes active price/slot/package configuration without claiming date availability.
+For each slot the server selects the matching date-specific price first, then its default. Accepted overlapping reservations block the slot; Requested bookings do not block other users. Same-user overlapping requests are rejected at creation. Owner acceptance automatically cancels and notifies overlapping competitors; separate time slots remain valid. [Full conflict rules](booking-slot-conflicts.md). Expired unpaid acceptance windows do not block discovery while the worker catches up. Overnight slots and timezone conversion use the same rules as booking creation. Venues with no free priced slot are excluded **before pagination/counting** when booking_date is supplied. Without a date, discovery includes active price/slot/package configuration without claiming date availability.
 
 GET `/api/user/venues/:venueId?booking_date=2027-01-20` returns the same effective prices/options. An otherwise active venue with no available price returns `is_available=false`, `has_price_for_date=false` and an empty venue_price_details array. No-price/fully reserved venues are never assigned a fabricated zero price.
 
@@ -107,4 +107,4 @@ Booking detail, user/owner/admin lists and user/owner calendars include `venue_d
 - [Owner collection](postman/EventMitra.Owner.postman_collection.json), [Owner environment](postman/EventMitra.Owner.local.postman_environment.json)
 - [Admin collection](postman/EventMitra.Admin.postman_collection.json), [Admin environment](postman/EventMitra.Admin.local.postman_environment.json)
 
-The original EventMitra.postman_collection.json remains available. Admin login and ordinary permission checks remain required; no credentials are generated. Cancellation and refund examples retain explicit opt-in guards. Fill selected venue/package IDs before quote/create requests.
+The original EventMitra.postman_collection.json remains available. Admin login and ordinary permission checks remain required; no credentials are generated. Cancellation sends directly when selected; refund examples retain their existing opt-in guards. Fill selected venue/package IDs before quote/create requests.

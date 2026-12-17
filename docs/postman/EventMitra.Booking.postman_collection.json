@@ -3,7 +3,7 @@
     "_postman_id": "e59630ae-c9d9-470b-a77d-a47053cecb36",
     "name": "EventMitra - Booking and Notifications",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Apply migrations 016/017. Run folders individually with your existing user, venue owner and admin. Keep cookies enabled. Select a future date and valid slot-linked price from venue detail. Payment comes AFTER owner acceptance and collects configured advances only. Real Checkout runs in the frontend, then paste its callback values into the environment. Refund examples are skipped unless run_refund_examples=true. FCM registration is skipped until real tokens are set. No provider secrets belong in this collection. Full setup: docs/booking-api.md. Migration 018: owner signup requires unique user_name; owner_name may repeat. Login uses email or user_name. Verification purpose OTP creates a bearer session; password-reset proof does not. Migration 019 adds venue_address. Shared authenticated multipart upload: POST /api/uploads. Migration 020 adds is_default (false on insert), one fallback per venue/slot, and booking_date price resolution for user venue search/detail, quote and creation. Full endpoint changes: docs/default-venue-pricing.md.\n\nMigration 022 adds cancellation_within_days and is_cancellation_from_confirmed_date venue fields, POST /api/user/bookings/:bookingId/cancel, confirmation timestamps, slot details in booking lists/calendars, and Confirmed calendar counts without Pending/Hold. See docs/booking-cancellation-api.md and docs/postman/EventMitra.Cancellation.curl.txt.\n\nMigration 023: independent booking decoration/meal selection; prices use slot times; default dates are null; active date ranges cannot overlap per venue/slot; date search checks availability before pagination. Cancellation is unrestricted while Requested; after acceptance true anchors at accepted_at and false anchors at paid_at. Full payloads: docs/independent-booking-options.md.\n\nMigration 024 adds venue_meals_images to meal create/update, venue responses, meal dropdowns and new booking snapshots. Owner-created venues stay Pending and unavailable in user/public search/detail and new booking quote/create until admin approval (Active + is_active=true). Owner edits require reapproval. See docs/venue-approval-and-meal-images.md."
+    "description": "Apply migrations 016/017. Run folders individually with your existing user, venue owner and admin. Keep cookies enabled. Select a future date and valid slot-linked price from venue detail. Payment comes AFTER owner acceptance and collects configured advances only. Real Checkout runs in the frontend, then paste its callback values into the environment. Refund examples are skipped unless run_refund_examples=true. FCM registration is skipped until real tokens are set. No provider secrets belong in this collection. Full setup: docs/booking-api.md. Migration 018: owner signup requires unique user_name; owner_name may repeat. Login uses email or user_name. Verification purpose OTP creates a bearer session; password-reset proof does not. Migration 019 adds venue_address. Shared authenticated multipart upload: POST /api/uploads. Migration 020 adds is_default (false on insert), one fallback per venue/slot, and booking_date price resolution for user venue search/detail, quote and creation. Full endpoint changes: docs/default-venue-pricing.md.\n\nMigration 022 adds cancellation_within_days and is_cancellation_from_confirmed_date venue fields, POST /api/user/bookings/:bookingId/cancel, confirmation timestamps, slot details in booking lists/calendars, and Confirmed calendar counts without Pending/Hold. See docs/booking-cancellation-api.md and docs/postman/EventMitra.Cancellation.curl.txt.\n\nMigration 023: independent booking decoration/meal selection; prices use slot times; default dates are null; active date ranges cannot overlap per venue/slot; date search checks availability before pagination. Cancellation is unrestricted while Requested; after acceptance true anchors at accepted_at and false anchors at paid_at. Full payloads: docs/independent-booking-options.md.\n\nMigration 024 adds venue_meals_images to meal create/update, venue responses, meal dropdowns and new booking snapshots. Owner-created venues stay Pending and unavailable in user/public search/detail and new booking quote/create until admin approval (Active + is_active=true). Owner edits require reapproval. See docs/venue-approval-and-meal-images.md.\n\nBooking conflict rules: different users can submit overlapping Requested bookings; same-user duplicates return 409. Owner acceptance cancels overlapping competitors, records cancellation timestamps/reasons and queues email/push/in-app notifications. Non-overlapping and back-to-back slots remain valid. No new migration or request fields. See docs/booking-slot-conflicts.md."
   },
   "variable": [
     {
@@ -145,11 +145,6 @@
     {
       "key": "venue_address",
       "value": ""
-    },
-    {
-      "key": "run_booking_cancellation",
-      "value": "false",
-      "type": "string"
     },
     {
       "key": "venue_decoration_id",
@@ -844,7 +839,7 @@
                 "bookings"
               ]
             },
-            "description": "Same body + same key safely retries. Clear booking_idempotency_key before creating another intended booking. Blank contact email is omitted; required when profile has no email. IDs and amounts come from server. Select venue_decoration_id/venue_meals_id from venue details. Remove an optional ID (or send null) when not selected, and set its include flag false. The server uses the date-specific price for the selected slot before its default. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
+            "description": "Same body + same key safely retries. Clear booking_idempotency_key before creating another intended booking. Blank contact email is omitted; required when profile has no email. IDs and amounts come from server. Select venue_decoration_id/venue_meals_id from venue details. Remove an optional ID (or send null) when not selected, and set its include flag false. The server uses the date-specific price for the selected slot before its default. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Same-user overlapping Requested/Accepted bookings at this venue return 409, even with a new Idempotency-Key. Different users may submit competing requests before owner acceptance. Non-overlapping time slots are allowed. Reusing the original key/body returns the original booking.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"venue_price_id\": \"{{booking_venue_price_id}}\",\n  \"booking_date\": \"{{booking_date}}\",\n  \"guest_count\": 10,\n  \"include_decoration\": false,\n  \"include_meals\": false,\n  \"contact_email\": \"{{booking_contact_email}}\",\n  \"venue_id\": \"{{venue_id}}\"\n}",
@@ -894,7 +889,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Includes automatic conflict cancellations after owner acceptance; separate non-overlapping slots on the same date may both be accepted."
           },
           "event": [
             {
@@ -953,7 +948,7 @@
                 }
               ]
             },
-            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Includes automatic conflict cancellations after owner acceptance; separate non-overlapping slots on the same date may both be accepted."
           },
           "event": [
             {
@@ -984,7 +979,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Includes automatic conflict cancellations after owner acceptance; separate non-overlapping slots on the same date may both be accepted."
           },
           "event": [
             {
@@ -1021,7 +1016,7 @@
                 "decision"
               ]
             },
-            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Accepting atomically cancels every overlapping Requested booking at the venue and queues cancelled_conflict notifications to those users. Non-overlapping slots remain valid. Acceptance retries do not duplicate notifications. Auto-cancelled requests cannot later be accepted.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"accept\"\n}",
@@ -1154,7 +1149,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Includes automatic conflict cancellations after owner acceptance; separate non-overlapping slots on the same date may both be accepted."
           },
           "event": [
             {
@@ -1219,7 +1214,7 @@
                 }
               ]
             },
-            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Includes automatic conflict cancellations after owner acceptance; separate non-overlapping slots on the same date may both be accepted."
           },
           "event": [
             {
@@ -1279,7 +1274,7 @@
                 }
               ]
             },
-            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Includes automatic conflict cancellations after owner acceptance; separate non-overlapping slots on the same date may both be accepted."
           },
           "event": [
             {
@@ -1349,7 +1344,7 @@
                 }
               ]
             },
-            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+            "description": " Includes venue_type_slot_id, immutable slot_details, is_confirmed and confirmed_at. Calendar counts omit Pending/Hold; Confirmed is a subset of Accepted. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Includes automatic conflict cancellations after owner acceptance; separate non-overlapping slots on the same date may both be accepted."
           },
           "event": [
             {
@@ -1380,7 +1375,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Includes automatic conflict cancellations after owner acceptance; separate non-overlapping slots on the same date may both be accepted."
           },
           "event": [
             {
@@ -1689,7 +1684,7 @@
                 "decision"
               ]
             },
-            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Accepting atomically cancels every overlapping Requested booking at the venue and queues cancelled_conflict notifications to those users. Non-overlapping slots remain valid. Acceptance retries do not duplicate notifications. Auto-cancelled requests cannot later be accepted.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"reject\",\n  \"reason\": \"Test venue cannot fulfil booking\"\n}",
@@ -1753,7 +1748,7 @@
                 }
               ]
             },
-            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Includes automatic conflict cancellations after owner acceptance; separate non-overlapping slots on the same date may both be accepted."
           },
           "event": [
             {
@@ -1851,7 +1846,7 @@
                 "{{booking_id}}"
               ]
             },
-            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images."
+            "description": " Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. Includes automatic conflict cancellations after owner acceptance; separate non-overlapping slots on the same date may both be accepted."
           },
           "event": [
             {
@@ -1877,10 +1872,10 @@
       ]
     },
     {
-      "name": "Optional user cancellation",
+      "name": "Cancel booking",
       "item": [
         {
-          "name": "Cancel my booking - explicit opt-in",
+          "name": "Cancel my booking",
           "request": {
             "method": "POST",
             "header": [
@@ -1902,7 +1897,7 @@
                 "cancel"
               ]
             },
-            "description": "Requires the configured cancellation policy and window. Captured payments enter admin refund review. Set run_booking_cancellation=true to execute. The selected booking will be cancelled. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images.",
+            "description": "Requires the configured cancellation policy and window. Captured payments enter admin refund review. The selected booking will be cancelled. Requested bookings cancel without venue-policy restrictions. After acceptance, is_cancellation_from_confirmed_date=true uses accepted_at; false uses paid_at (payment must be verified). No-advance bookings use accepted_at. Responses include selected package IDs/details, accepted_at and paid_at. Only approved Active venues are discoverable or available for new quotes/bookings; existing booking history stays readable. Meal options and new selected meal snapshots include venue_meals_images. This request sends immediately when selected; it requires the user session and a JSON reason. The API returns a JSON success or authentication/validation/policy error.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Plans changed\"\n}",
@@ -1914,15 +1909,6 @@
             }
           },
           "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (String(pm.variables.get('run_booking_cancellation')) !== 'true') pm.execution.skipRequest();"
-                ]
-              }
-            },
             {
               "listen": "test",
               "script": {

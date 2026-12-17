@@ -162,6 +162,7 @@ test('Venue discovery, booking acceptance, Razorpay and notification delivery',{
     assert.match(created.data.booking_code,/^BKG[0-9]{5,}$/);assert.equal(created.data.booking_status,'Requested');assert.equal(created.data.payment_state,'awaiting_acceptance');assert.equal(created.data.is_confirmed,false);assert.equal(created.data.booking_payment_details[0].payment_amount,2750);assert.equal(created.data.booking_price_details.total_amount,13200);
     const repeat=await create(body(),key);assert.equal(repeat.status,200);assert.equal(repeat.data.booking_id,mainBooking);
     assert.equal((await create(body(30,{guest_count:11}),key)).status,409);
+    assert.equal((await create(body())).status,409,'Same user cannot create overlapping requests using a new key');
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM public.notifications WHERE event_key=$1',['requested:'+mainBooking])).rows[0].n,3);
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM public.notification_outbox WHERE event_key=$1',['requested:'+mainBooking])).rows[0].n,6);
     assert.equal((await user('/bookings/'+mainBooking,'GET',undefined,otherCookie)).status,404);assert.equal((await owner('/bookings/'+mainBooking,'GET',undefined,otherOwnerCookie)).status,404);
@@ -183,6 +184,7 @@ test('Venue discovery, booking acceptance, Razorpay and notification delivery',{
     assert.equal((await owner('/bookings/'+mainBooking+'/decision','POST',{decision:'reject'})).status,400);
     const competing=await create(body(30,{contact_email:'other-user@example.test'}),undefined,otherCookie);assert.equal(competing.status,201);
     const accepted=await accept(mainBooking);assert.equal(accepted.status,200,accepted.message);assert.equal(accepted.data.payment_state,'awaiting_payment');assert.ok(accepted.data.payment_expires_at);assert.equal(accepted.data.is_confirmed,false);
+    assert.equal((await user('/bookings/'+competing.data.booking_id,'GET',undefined,otherCookie)).data.booking_status,'Cancelled','Competing requests are cancelled at acceptance');
     assert.equal((await accept(competing.data.booking_id)).status,409);assert.equal((await create(body())).status,409);
     assert.equal((await accept(mainBooking)).status,200,'Acceptance retry is idempotent');
     await pool.query('UPDATE public.venue_price_details SET venue_price=99000,venue_advance_price=9000 WHERE venue_price_id=$1',[priceId]);
@@ -244,13 +246,14 @@ test('Venue discovery, booking acceptance, Razorpay and notification delivery',{
 
   await t.test('Reservation races, expiry, uncertain order recovery and missed callbacks',async()=>{
     await pool.query('DELETE FROM public.booking_request_limits');
-    const first=await create(body(40)),second=await create(body(40));assert.equal(first.status,201);assert.equal(second.status,201);
+    const first=await create(body(40)),second=await create(body(40,{contact_email:'other-user@example.test'}),undefined,otherCookie);assert.equal(first.status,201);assert.equal(second.status,201);
     const decisions=await Promise.all([accept(first.data.booking_id),accept(second.data.booking_id)]);assert.deepEqual(decisions.map(row=>row.status).sort(),[200,409]);
-    const selected=decisions.find(row=>row.status===200).data.booking_id;
+    const selected=decisions.find(row=>row.status===200).data.booking_id,selectedCookie=selected===first.data.booking_id?userCookie:otherCookie;
     await pool.query("UPDATE public.booking SET payment_expires_at=now()-interval '1 second' WHERE booking_id=$1",[selected]);
     await require('../dist/services/bookingAuthorizationService').bookingTransaction(client=>require('../dist/services/bookingService').expireUnpaidBookings(client));
-    assert.equal((await user('/bookings/'+selected)).data.payment_state,'expired');assert.equal((await user('/bookings/'+selected+'/payment-order','POST')).status,409);
-    const waiting=first.data.booking_id===selected?second.data.booking_id:first.data.booking_id;assert.equal((await accept(waiting)).status,200,'Expiry releases the venue reservation');
+    assert.equal((await user('/bookings/'+selected,'GET',undefined,selectedCookie)).data.payment_state,'expired');assert.equal((await user('/bookings/'+selected+'/payment-order','POST',undefined,selectedCookie)).status,409);
+    const waiting=first.data.booking_id===selected?second.data.booking_id:first.data.booking_id;assert.equal((await accept(waiting)).status,409,'Auto-cancelled competitors are not silently restored after expiry');
+    const fresh=await create(body(40));assert.equal(fresh.status,201);assert.equal((await accept(fresh.data.booking_id)).status,200,'Expiry releases availability for a new request');
     const uncertain=(await create(body(41))).data.booking_id;await accept(uncertain);dropOrderResponse=true;const before=orderCalls;
     assert.equal((await user('/bookings/'+uncertain+'/payment-order','POST')).status,503);assert.equal(orderCalls,before+1);
     assert.equal((await user('/bookings/'+uncertain+'/payment-order','POST')).status,202);assert.equal(orderCalls,before+1,'Uncertain gateway POST is never blindly repeated');
@@ -409,6 +412,64 @@ test('Venue discovery, booking acceptance, Razorpay and notification delivery',{
     assert.equal((await user('/bookings/'+id)).data.decoration_details.venue_decoration_price,500,'Booked package details are immutable');
     await pool.query("UPDATE public.booking SET payment_expires_at=now()-interval '1 second' WHERE booking_id=$1",[id]);
     assert.equal((await search()).data.total,1,'Expired unpaid reservations do not hide availability while the worker catches up');
+  });
+
+  await t.test('Owner acceptance cancels only overlapping requests and prevents same-user duplicates',async()=>{
+    await pool.query('DELETE FROM public.booking_request_limits');
+    const thirdUser=generateId();await pool.query(`INSERT INTO public."user"(user_id,country_code,user_phone_number,user_name,email,gender) VALUES($1,'+91','9876300013','Third Requester','third-requester@example.test','f')`,[thirdUser]);
+    const thirdCookie=(await userLogin('9876300013')).cookie;
+    const venue=(await admin('/venues','POST',{owner_id:ownerA,venue_name:'Slot conflict rules hall',status:'Active',is_active:true})).data.venue_id;
+    const prices={};
+    for(const [name,from,to] of [['morning','10:00','14:00'],['afternoon','15:00','18:00'],['partial','13:00','16:00'],['adjacent','14:00','15:00'],['night','22:00','02:00'],['early','01:00','03:00'],['afterNight','02:00','04:00']]){
+      const slot=await admin(`/venues/${venue}/type-slots`,'POST',{slot_name:name,from_time:from,to_time:to});assert.equal(slot.status,201);
+      const price=await admin(`/venues/${venue}/prices`,'POST',{venue_type_slot_id:slot.data.venue_type_slot_id,is_default:true,venue_from_date:null,venue_to_date:null,venue_price:1000,venue_advance_price:100});assert.equal(price.status,201);prices[name]=price.data.venue_price_id;
+    }
+    const input=(slot,offset=160)=>({venue_id:venue,venue_price_id:prices[slot],booking_date:date(offset),guest_count:10,contact_email:'slot-requester@example.test'});
+    const requestSlot=(slot,offset=160,cookie=userCookie,key)=>create(input(slot,offset),key,cookie);
+    const first=await requestSlot('morning');assert.equal(first.status,201);
+    const otherVenueRequest=await create(body(160,{include_decoration:false,include_meals:false}));assert.equal(otherVenueRequest.status,201,'The same user may request another venue at an overlapping time');
+    assert.equal((await requestSlot('morning')).status,409,'A new idempotency key cannot duplicate the same user/time');
+    assert.equal((await requestSlot('partial')).status,409,'Partially overlapping slots are also duplicates for that user');
+    const afternoon=await requestSlot('afternoon');assert.equal(afternoon.status,201,'Same user can request a separate non-overlapping time');
+    const second=await requestSlot('morning',160,otherCookie),partial=await requestSlot('partial',160,thirdCookie);assert.equal(second.status,201);assert.equal(partial.status,201,'Different users can request overlapping times until acceptance');
+    const adjacent=await requestSlot('adjacent',160,otherCookie);assert.equal(adjacent.status,201,'A slot starting at the previous end time is allowed');
+    const search=await user('/venues?search=Slot%20conflict%20rules%20hall&booking_date='+date(160));assert.equal(search.data.total,1,'Unaccepted requests keep the venue discoverable');
+    assert.equal((await owner('/bookings/'+first.data.booking_id+'/decision','POST',{decision:'accept'},otherOwnerCookie)).status,404);
+    assert.equal((await user('/bookings/'+second.data.booking_id,'GET',undefined,otherCookie)).data.booking_status,'Requested','Unauthorized acceptance cancels nothing');
+    const accepted=await accept(first.data.booking_id);assert.equal(accepted.status,200);
+    assert.equal((await user('/bookings/'+otherVenueRequest.data.booking_id)).data.booking_status,'Requested','Acceptance cancels no requests at another venue');
+    for(const [request,cookie,id] of [[second,otherCookie,userB],[partial,thirdCookie,thirdUser]]){
+      const cancelled=await user('/bookings/'+request.data.booking_id,'GET',undefined,cookie);assert.equal(cancelled.data.booking_status,'Cancelled');assert.ok(cancelled.data.cancelled_at);assert.match(cancelled.data.reason,/owner accepted another booking/);assert.deepEqual(cancelled.data.refund_reviews,[]);
+      const key='cancelled_conflict:'+request.data.booking_id;
+      assert.equal((await pool.query("SELECT count(*)::int AS n FROM public.notifications WHERE event_key=$1 AND recipient_type='user' AND recipient_id=$2",[key,id])).rows[0].n,1);
+      assert.deepEqual((await pool.query("SELECT channel FROM public.notification_outbox WHERE event_key=$1 AND recipient_type='user' AND recipient_id=$2 ORDER BY channel",[key,id])).rows.map(row=>row.channel),['email','push']);
+      const inbox=await user('/notifications','GET',undefined,cookie);assert.ok(inbox.data.items.some(row=>row.data.booking_id===request.data.booking_id&&row.data.event==='cancelled_conflict'),'Cancelled user can read their notification');
+      assert.equal((await accept(request.data.booking_id)).status,409,'An auto-cancelled request cannot later be accepted');
+    }
+    const eventCount=(await pool.query("SELECT count(*)::int AS n FROM public.notification_outbox WHERE event_key=$1",['cancelled_conflict:'+second.data.booking_id])).rows[0].n;
+    assert.equal((await accept(first.data.booking_id)).status,200);
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM public.notification_outbox WHERE event_key=$1",['cancelled_conflict:'+second.data.booking_id])).rows[0].n,eventCount,'Acceptance retries do not duplicate cancellation notifications');
+    for(const request of [afternoon,adjacent])assert.equal((await user('/bookings/'+request.data.booking_id,'GET',undefined,request===adjacent?otherCookie:userCookie)).data.booking_status,'Requested');
+    assert.equal((await accept(afternoon.data.booking_id)).status,200);assert.equal((await accept(adjacent.data.booking_id)).status,200,'Back-to-back reservations may both be accepted');
+    assert.equal((await requestSlot('partial',160,thirdCookie)).status,409,'Accepted intervals reject new overlapping requests from anyone');
+    const calendar=await owner('/bookings/calendar?date='+date(160));assert.equal(calendar.data.days[0].status_counts.Accepted,3);assert.equal(calendar.data.days[0].status_counts.Cancelled,2);
+    const cancelledRequest=await requestSlot('morning',161);assert.equal(cancelledRequest.status,201);
+    assert.equal((await user('/bookings/'+cancelledRequest.data.booking_id+'/cancel','POST',{reason:'Plans changed'})).status,200);
+    const afterCancel=await requestSlot('morning',161);assert.equal(afterCancel.status,201,'Cancelled requests release that user interval');
+    await owner('/bookings/'+afterCancel.data.booking_id+'/decision','POST',{decision:'reject',reason:'Cannot accommodate'});
+    assert.equal((await requestSlot('morning',161)).status,201,'Rejected requests do not block a fresh request');
+    const duplicates=await Promise.all([requestSlot('morning',162),requestSlot('morning',162)]);assert.deepEqual(duplicates.map(r=>r.status).sort(),[201,409],'Concurrent duplicate requests have one winner');
+    const competitors=await Promise.all([requestSlot('morning',163),requestSlot('morning',163,otherCookie)]);assert.deepEqual(competitors.map(r=>r.status),[201,201]);
+    const decisions=await Promise.all(competitors.map(r=>accept(r.data.booking_id)));assert.deepEqual(decisions.map(r=>r.status).sort(),[200,409],'Concurrent owner decisions accept one and cancel the other');
+    const statuses=(await owner('/bookings?venue_id='+venue+'&limit=100')).data.items.filter(r=>competitors.some(c=>c.data.booking_id===r.booking_id)).map(r=>r.booking_status).sort();assert.deepEqual(statuses,['Accepted','Cancelled']);
+    const night=await requestSlot('night',164);assert.equal(night.status,201);
+    assert.equal((await requestSlot('early',165)).status,409,'Same-user conflict detection crosses midnight and booking dates');
+    const nextMorning=await requestSlot('early',165,otherCookie);assert.equal(nextMorning.status,201);
+    const afterNight=await requestSlot('afterNight',165);assert.equal(afterNight.status,201);
+    await accept(night.data.booking_id);
+    assert.equal((await user('/bookings/'+nextMorning.data.booking_id,'GET',undefined,otherCookie)).data.booking_status,'Cancelled','Overnight acceptance cancels next-day overlapping requests');
+    assert.equal((await accept(afterNight.data.booking_id)).status,200,'An event starting exactly at overnight end is allowed');
+    await pool.query('DELETE FROM public.booking_request_limits');
   });
 
   await t.test('SMTP and Firebase delivery use a durable outbox, scoped tokens and retries',async()=>{

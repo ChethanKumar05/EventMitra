@@ -8,6 +8,8 @@ Apply new migrations **016 and 017** with `npm run migrate`. Previously applied 
 
 Import [Booking collection](postman/EventMitra.Booking.postman_collection.json) and [Booking environment](postman/EventMitra.Booking.local.postman_environment.json). This collection uses separate user, owner and admin session cookies. Fill your own credentials and existing venue/price IDs; no default accounts or payment secrets are supplied. Run folders individually. The payment callback and refund folders require deliberate action as described below.
 
+[Slot conflict and automatic cancellation rules](booking-slot-conflicts.md): different users may submit competing requests; same-user overlapping requests return 409. Owner acceptance atomically cancels and notifies overlapping competitors while leaving separate time slots available.
+
 ## Booking flow
 
 1. A logged-in user chooses an approved, active venue and a configured price row, gets a quote and creates a request. This atomically inserts `booking`, `booking_price_details` and a pending `booking_payment_details` row. Codes such as `BKG00001` are generated automatically.

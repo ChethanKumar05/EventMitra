@@ -83,6 +83,11 @@ export async function createBooking(actor: BookingActor,input: BookingInput,idem
     if(existing){if(existing.request_hash!==requestHash)httpError(409,'Idempotency-Key was already used for a different booking');return {created:false,booking:await bookingRecord(client,actor,existing.booking_id)};}
     const quote=await quoteInTransaction(client,input),contactEmail=input.contact_email??user.email;
     if(!contactEmail)httpError(400,'contact_email is required when the user profile has no email');
+    const duplicate=(await client.query(`SELECT 1 FROM public.booking
+      WHERE user_id=$1 AND venue_id=$2 AND booking_status IN ('Requested','Accepted')
+        AND tstzrange(booking_from,booking_to,'[)') && tstzrange($3::timestamptz,$4::timestamptz,'[)') LIMIT 1`,
+      [actor.id,quote.venue_id,quote.booking_from,quote.booking_to])).rowCount;
+    if(duplicate)httpError(409,'You already have an overlapping booking request for this venue');
     const bookingId=generateId(),paymentId=generateId();
     const booking=(await client.query(`INSERT INTO public.booking(booking_id,user_id,venue_id,owner_id,venue_price_id,venue_type_slot_id,booking_date,booking_from,booking_to,guest_count,contact_email,price_snapshot,advance_amount,idempotency_key,request_hash)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,[bookingId,actor.id,quote.venue_id,quote.owner_id,quote.venue_price_id,quote.venue_type_slot_id,input.booking_date,quote.booking_from,quote.booking_to,input.guest_count,contactEmail,quote.price_snapshot,quote.advance_amount,idempotencyKey,requestHash])).rows[0];
@@ -183,6 +188,18 @@ export async function cancelBooking(actor:BookingActor,id:string,reason:string){
   });
 }
 
+async function cancelConflictingRequests(client:PoolClient,accepted:Record<string,any>):Promise<void>{
+  const reason='Automatically cancelled because the owner accepted another booking for an overlapping time at this venue';
+  const conflicts=await client.query(`UPDATE public.booking SET booking_status='Cancelled',reason=$5,payment_expires_at=NULL,updated_at=now()
+    WHERE venue_id=$1 AND booking_id<>$2 AND booking_status='Requested'
+      AND tstzrange(booking_from,booking_to,'[)') && tstzrange($3::timestamptz,$4::timestamptz,'[)') RETURNING *`,
+    [accepted.venue_id,accepted.booking_id,accepted.booking_from,accepted.booking_to,reason]);
+  for(const cancelled of conflicts.rows){
+    const paid=(await client.query("SELECT * FROM public.booking_payment_details WHERE booking_id=$1 AND booking_payment_status='Completed'",[cancelled.booking_id])).rows;
+    for(const payment of paid)await queueRefundReview(client,cancelled,payment,reason);
+    await enqueueBookingNotifications(client,cancelled,'cancelled_conflict',reason+'.');
+  }
+}
 export async function decideBooking(actor: BookingActor,id: string,decision:'accept'|'reject',reason?:string) {
   if(actor.type!=='owner')httpError(403,'Owner authentication required');
   return bookingTransaction(async client=>{
@@ -192,13 +209,14 @@ export async function decideBooking(actor: BookingActor,id: string,decision:'acc
     await expireUnpaidBookings(client,candidate.venue_id);
     const booking=(await client.query('SELECT * FROM public.booking WHERE booking_id=$1 AND owner_id=$2 FOR UPDATE',[id,actor.id])).rows[0];
     if(decision==='accept'){
-      if(booking.booking_status==='Accepted')return bookingRecord(client,actor,id);
+      if(booking.booking_status==='Accepted'){await cancelConflictingRequests(client,booking);return bookingRecord(client,actor,id);}
       if(booking.booking_status!=='Requested'||booking.payment_state!=='awaiting_acceptance')httpError(409,'Only a requested booking can be accepted');
       if(!venue.is_active||venue.status!=='Active'||venue.owner_id!==actor.id)httpError(409,'Venue is not available');
       if(booking.booking_from.getTime()<=Date.now())httpError(409,'Booking start time has passed');
       const required=paise(booking.advance_amount)>0n;
       await client.query(`UPDATE public.booking SET booking_status='Accepted',payment_state=$2,payment_expires_at=CASE WHEN $3 THEN least(booking_from,now()+($4::int*interval '1 minute')) ELSE NULL END,updated_at=now() WHERE booking_id=$1`,[id,required?'awaiting_payment':'not_required',required,paymentWindowMinutes()]);
       if(!required)await client.query("UPDATE public.booking_payment_details SET booking_payment_status='Other',booking_other_payment_status='No advance required',updated_at=now() WHERE booking_payment_id=$1",[booking.booking_payment_id]);
+      await cancelConflictingRequests(client,booking);
       await enqueueBookingNotifications(client,booking,'accepted',required?`The owner accepted your booking. Pay the INR ${booking.advance_amount} advance within ${paymentWindowMinutes()} minutes.`:'The owner accepted your booking. No advance payment is required.');
     }else{
       if(booking.booking_status==='Rejected')return bookingRecord(client,actor,id);

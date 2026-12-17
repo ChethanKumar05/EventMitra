@@ -1,0 +1,60 @@
+{
+  "info": {
+    "name": "EventMitra - Cancel Booking",
+    "_postman_id": "5edce1f5-fc3f-4101-a183-5c0c51d1532a",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "One direct cancellation request with no collection, folder or request scripts. Log in as the booking user first and keep the Postman cookie jar enabled. Uses the existing local user session cookie; no credentials or session tokens are stored in this file."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3600",
+      "type": "string"
+    },
+    {
+      "key": "booking_id",
+      "value": "01MA2NGXNSEPH18BBTAC70BRG9",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Cancel booking",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Plans changed\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/user/bookings/{{booking_id}}/cancel",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "user",
+            "bookings",
+            "{{booking_id}}",
+            "cancel"
+          ]
+        },
+        "description": "Click Send to call the API directly. Requires the booking user session cookie in the Postman cookie jar. No Idempotency-Key is needed. The API returns a JSON success or authentication/validation/policy error."
+      }
+    }
+  ]
+}

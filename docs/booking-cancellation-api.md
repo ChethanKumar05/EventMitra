@@ -66,4 +66,4 @@ Additional slot fields may be included. Slot details come from the immutable boo
 
 Calendar `days[].status_counts` includes Requested, Accepted, Rejected, Cancelled and Confirmed. Pending/Hold keys are removed. Confirmed is a subset of Accepted, so these counts should not be summed together. Calendar items still return their actual booking_status, allowing the frontend to show requested, accepted-unpaid and confirmed bookings using is_confirmed. Existing month/date/day/time_zone filters remain supported.
 
-Postman-ready cURLs: [EventMitra.Cancellation.curl.txt](postman/EventMitra.Cancellation.curl.txt). User, Owner, Admin and Booking collections are updated. User cancellation examples are guarded by `run_booking_cancellation=true` because they change the selected booking.
+Postman-ready cURLs: [EventMitra.Cancellation.curl.txt](postman/EventMitra.Cancellation.curl.txt). User, Owner, Admin and Booking collections are updated. User cancellation examples send directly when selected.
